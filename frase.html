@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Frase del día</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Italianno&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#000;color:#fff}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 9vw;box-sizing:border-box;text-align:center;-webkit-user-select:none;user-select:none}
+#t{margin:0;font:400 clamp(40px,11vw,64px)/1.12 'Italianno',cursive;opacity:0;transition:opacity 1.6s ease}
+#a{margin:6vh 0 0;font:400 clamp(28px,8vw,44px) 'Italianno',cursive;color:rgba(255,255,255,.6);opacity:0;transition:opacity 1.6s ease .9s}
+.on{opacity:1!important}
+</style></head><body>
+<p id="t"></p><p id="a"></p>
+<script>
+const p=new URLSearchParams(location.search),hoy=new Date(),k=p.get("d")||`${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,"0")}-${String(hoy.getDate()).padStart(2,"0")}`;
+fetch("frases.json?v="+k).then(r=>r.json()).then(F=>{const f=F[k];if(!f)return;
+ const t=document.getElementById("t"),a=document.getElementById("a");
+ t.textContent=f.a?`«${f.t}»`:f.t;if(f.a)a.textContent=f.a;
+ document.fonts.ready.then(()=>{t.classList.add("on");a.classList.add("on")})}).catch(()=>{});
+</script>
+</body></html>
