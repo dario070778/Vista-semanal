@@ -9,11 +9,11 @@ const LIGAS: [string, string, boolean][] = [
   ["ucl", "uefa.champions", false],
   ["uel", "uefa.europa", false],
   ["uecl", "uefa.europa.conf", false],
-  ["copa", "esp.copa_del_rey", true],
-  ["super", "esp.super_cup", true],
+  ["copa", "esp.copa_del_rey", false],
+  ["super", "esp.super_cup", false],
 ];
 const TV_PAGES = ["competicion/la-liga", "competicion/liga-campeones", "competicion/europa-league",
-  "competicion/uefa-europa-conference-league", "equipo/sevilla-fc"];
+  "competicion/uefa-europa-conference-league", "competicion/copa-del-rey", "competicion/supercopa-espana", "equipo/sevilla-fc"];
 const WIN_BACK = 3, WIN_FWD = 21, KEEP_DAYS = 120;
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10).replace(/-/g, "");
