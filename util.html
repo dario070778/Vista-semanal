@@ -13,7 +13,7 @@ button,input,textarea{font:inherit;color:inherit}
 .top{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
 .top h1{flex:1;margin:0;font:800 28px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap;font-size:23px}
 .seg{display:flex;background:var(--card);border-radius:999px;padding:4px;width:fit-content;margin:0 auto 16px}
-.seg button{border:0;background:none;padding:10px 18px;border-radius:999px;font-weight:800;font-size:16px;color:var(--mut);cursor:pointer}
+.seg button{border:0;background:none;padding:10px 13px;border-radius:999px;font-weight:800;font-size:15px;color:var(--mut);cursor:pointer}
 .seg button.on{background:var(--acc);color:#111}
 h2{margin:20px 2px 8px;font:800 19px 'Barlow Condensed','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);display:flex;align-items:center;gap:8px}
 h2 .lk{margin-left:auto}
@@ -75,9 +75,25 @@ h2 .lk{margin-left:auto}
 #toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%) translateY(120px);background:#F4F1EA;color:#111;border-radius:999px;padding:11px 18px;font-weight:700;transition:transform .25s;z-index:15;white-space:nowrap;box-shadow:0 4px 16px #000a}
 #toast.on{transform:translateX(-50%) translateY(0)}
 #dot{position:fixed;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#999;z-index:30}
+.gz .op{margin:8px 0}.gz .op button{font-size:14px}
+.gz .fl{display:flex;gap:8px;align-items:center;margin:8px 0}
+.gz select{flex:1;min-width:0;background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:10px 10px;font-size:15px;color:var(--ink)}
+.gz .ty button.tg{border:1px solid var(--ln);background:none}.gz .ty button.tg.on{background:var(--acc);border-color:var(--acc)}
+.gc{background:var(--card);border-radius:14px;padding:11px 12px;margin:8px 0;display:flex;gap:12px;align-items:center}
+.gc.best{box-shadow:inset 0 0 0 2px var(--ok)}
+.gc .gp{flex:none;width:74px;text-align:center}
+.gc .gp b{display:block;font:800 26px 'Barlow Condensed','Arial Narrow',sans-serif;line-height:1}
+.gc .gp small{display:block;font-size:11px;color:var(--mut);margin-top:3px;font-weight:700}
+.gc .gp .df{color:var(--mut)}.gc.best .gp b{color:var(--ok)}
+.gc .gi{flex:1;min-width:0;font-size:13px;color:var(--mut);line-height:1.35}
+.gc .gi b{display:block;font-size:16px;color:var(--ink);font-weight:700}
+.gc .gi .ab{color:var(--ok);font-weight:700}.gc .gi .ce{color:#ff8a80;font-weight:700}
+.gc .gk{flex:none;text-align:center;font-size:12px;color:var(--mut);font-weight:700}
+.gc .gk a{display:block;margin-top:5px;background:var(--acc);color:#111;border-radius:999px;padding:7px 12px;font-weight:800;font-size:13px;text-decoration:none}
+.gz .emp button{margin-top:10px}
 </style></head><body>
 <div id="dot"></div>
-<div class="top"><h1>Útil</h1></div><div class="seg"><button data-v="no">Notas</button><button data-v="re">Recomendaciones</button></div>
+<div class="top"><h1>Útil</h1></div><div class="seg"><button data-v="no">Notas</button><button data-v="re">Recomendaciones</button><button data-v="ga">Gasolineras</button></div>
 <div id="out"></div>
 <div id="sh"><div class="bx" id="shb"></div></div>
 <div id="toast"></div><div id="lb"><img id="lbi" alt=""><button id="lbx">Cerrar</button></div>
@@ -116,7 +132,7 @@ async function sync(){if(busy){again=1;return}busy=1;let st="ok";
   if(!rem||dirty||la>ra){if(!rem&&!dirty&&!S.no.length&&!S.re.length&&!S.gr.length){}else{const at=la||Date.now();
    const p=await fetch(SB+"/rest/v1/vista_semanal",{method:"POST",headers:{...h,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id:ROW,datos:{v:S,updatedAt:at},actualizado_en:new Date().toISOString()})});
    if(!p.ok)throw new Error("sb");localStorage.setItem(UK,String(at));if(lat()===at)localStorage.setItem(DK,"0")}}
-  else if(ra>la&&rem.v){S=rem.v;fixS();localStorage.setItem(LK,JSON.stringify(S));localStorage.setItem(UK,String(ra));localStorage.setItem(DK,"0");if(!$("sh").classList.contains("on"))render()}}
+  else if(ra>la&&rem.v){S=rem.v;fixS();localStorage.setItem(LK,JSON.stringify(S));localStorage.setItem(UK,String(ra));localStorage.setItem(DK,"0");if(!$("sh").classList.contains("on")&&V!=="ga")render()}}
  catch(e){st=e.message==="nologin"?"none":"off"}
  busy=0;dot(st==="ok"&&localStorage.getItem(DK)==="1"?"pending":st);if(again){again=0;setTimeout(sync,300)}}
 addEventListener("online",sync);document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
@@ -125,7 +141,7 @@ addEventListener("online",sync);document.addEventListener("visibilitychange",()=
 let V="no",NG=null,NQ="",NS=0,RT="",RE="p",RQ="";
 try{RE=localStorage.getItem("util-re")||"p"}catch(e){}
 function render(){document.querySelectorAll(".seg button").forEach(b=>b.classList.toggle("on",b.dataset.v===V));
- $("out").innerHTML=V==="re"?recs():notas();V==="re"?drawRe():drawNo()}
+ $("out").innerHTML=V==="re"?recs():V==="ga"?gas():notas();V==="re"?drawRe():V==="ga"?drawGa():drawNo();if(V==="ga")gEnsure()}
 
 /* ---- Notas ---- */
 function notas(){const vg=S.gr.filter(g=>!S.gh.includes(g)),noc=S.no.filter(isHid).length;
@@ -251,6 +267,83 @@ function editRe(id){const nw=!id,src=nw?null:S.re.find(x=>x.id===id);if(!nw&&!sr
   if(ty==="Restaurantes"&&pr){if(st)r.st=st;else delete r.st;const op=(r.op||"").trim();if(op)r.op=op;else delete r.op}else{delete r.st;delete r.op}
   if(nw)S.re.push(r);else S.re[S.re.findIndex(y=>y.id===r.id)]=r;save();close();render();toast(nw?"Recomendación guardada":"Guardado")}}
 
+/* ---- Gasolineras (precios oficiales del Ministerio, vía función Supabase "gasolineras") ---- */
+const GURL=SB+"/functions/v1/gasolineras";
+const FU=[["ga","Gasóleo A"],["gp","Gasóleo premium"],["g95","Gasolina 95"],["g95p","95 premium"],["g95e10","95 E10"],["g98","Gasolina 98"]];
+const PV={"01":"Álava","02":"Albacete","03":"Alicante","04":"Almería","05":"Ávila","06":"Badajoz","07":"Baleares","08":"Barcelona","09":"Burgos","10":"Cáceres","11":"Cádiz","12":"Castellón","13":"Ciudad Real","14":"Córdoba","15":"A Coruña","16":"Cuenca","17":"Girona","18":"Granada","19":"Guadalajara","20":"Gipuzkoa","21":"Huelva","22":"Huesca","23":"Jaén","24":"León","25":"Lleida","26":"La Rioja","27":"Lugo","28":"Madrid","29":"Málaga","30":"Murcia","31":"Navarra","32":"Ourense","33":"Asturias","34":"Palencia","35":"Las Palmas","36":"Pontevedra","37":"Salamanca","38":"Santa Cruz de Tenerife","39":"Cantabria","40":"Segovia","41":"Sevilla","42":"Soria","43":"Tarragona","44":"Teruel","45":"Toledo","46":"Valencia","47":"Valladolid","48":"Bizkaia","49":"Zamora","50":"Zaragoza","51":"Ceuta","52":"Melilla"};
+const gl=(k,d)=>{try{return localStorage.getItem("util-g"+k)||d}catch(e){return d}},gs=(k,v)=>{try{localStorage.setItem("util-g"+k,String(v))}catch(e){}};
+let GF=gl("f","ga"),GM=gl("m","c"),GR=+gl("r",10)||10,GO=gl("o","p"),GP=gl("p","41"),GU=gl("u","Sevilla"),GA=gl("a","0")==="1",GB="",GN=40;
+let GD=null,GQ="",GT=0,GE="",GL=false,GPOS=null,GNOTE="";
+const fp=n=>n.toFixed(3).replace(".",","),fk=n=>n.toLocaleString("es-ES",{maximumFractionDigits:1});
+function gpos(){return new Promise((ok,ko)=>{if(!navigator.geolocation)return ko(new Error("Este dispositivo no da la ubicación"));
+ navigator.geolocation.getCurrentPosition(p=>{GPOS={lat:p.coords.latitude,lon:p.coords.longitude};ok(GPOS)},
+  e=>ko(new Error(e.code===1?"Sin permiso de ubicación (actívalo en Ajustes › Safari › Ubicación)":"No pude obtener tu ubicación")),{enableHighAccuracy:false,timeout:12000,maximumAge:120000})})}
+const kmd=(a,b,c,d)=>{const r=x=>x*Math.PI/180,h=Math.sin(r(c-a)/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(r(d-b)/2)**2;return 12742*Math.asin(Math.sqrt(h))};
+const gQ=()=>GM==="c"?"c"+GR:"m"+GP;
+function gEnsure(){if(!GD||GQ!==gQ()||Date.now()-GT>3e5)gLoad()}
+async function gLoad(){GL=true;GE="";GNOTE="";drawGa();const q0=gQ();let q;
+ try{if(GM==="c"){const p=await gpos();q=`?lat=${p.lat}&lon=${p.lon}&r=${GR}`}else q=`?prov=${GP}`;
+  const r=await fetch(GURL+q),j=await r.json();if(!r.ok||j.error)throw new Error(j.error||("Error "+r.status));
+  GD=j;GQ=q0;GT=Date.now();try{localStorage.setItem("util-gcache",JSON.stringify({k:q0,j}))}catch(e){}}
+ catch(e){GE=e.message||"Sin conexión";
+  try{const c=JSON.parse(localStorage.getItem("util-gcache")||"null");if(c&&c.k===q0){GD=c.j;GQ=q0;GT=0;GNOTE="Sin conexión: precios guardados del "+c.j.fecha;GE=""}}catch(x){}
+  if(GE&&GQ!==q0)GD=null}
+ GL=false;if(V==="ga")drawGa()}
+const DX={L:0,M:1,X:2,J:3,V:4,S:5,D:6};
+function abierta(h){if(!h)return null;const now=new Date(),di=(now.getDay()+6)%7,mi=now.getHours()*60+now.getMinutes();let any=false;
+ for(const part of String(h).toUpperCase().split(";")){const m=part.match(/^\s*([LMXJVSD][LMXJVSD\s,\-Y]*?)\s*:\s*(.+)$/);if(!m)continue;any=true;
+  let hit=false;for(const tk of m[1].split(/[,Y]/)){const t=tk.replace(/\s/g,"");if(!t)continue;const ab=t.split("-");const a=DX[ab[0]],b=ab.length>1?DX[ab[1]]:a;if(a==null||b==null)continue;
+   if(a<=b?(di>=a&&di<=b):(di>=a||di<=b))hit=true}
+  if(!hit)continue;const tx=m[2];if(/24\s*H/.test(tx))return true;if(/CERRAD/.test(tx))return false;
+  const rg=[...tx.matchAll(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/g)];if(!rg.length)return null;
+  for(const r of rg){const s=+r[1]*60+ +r[2];let e=+r[3]*60+ +r[4];if(e===0)e=1440;if(e>s?(mi>=s&&mi<e):(mi>=s||mi<e))return true}
+  return false}
+ return any?false:null}
+function gas(){return`<div class="gz"><div class="ty" id="gfu">${FU.map(f=>`<button data-gf="${f[0]}" class="${f[0]===GF?"on":""}">${f[1]}</button>`).join("")}</div>
+ <div class="op"><button data-gm="c" class="${GM==="c"?"on":""}">📍 Cerca de mí</button><button data-gm="m" class="${GM==="m"?"on":""}">🏙 Por municipio</button></div>
+ <div id="gzn"></div><div id="gls"></div></div>`}
+function drawGa(){const zn=$("gzn"),ls=$("gls");if(!zn||!ls)return;
+ let z="";
+ if(GM==="c")z=`<div class="ty">${[1,5,10,25,50,100].map(r=>`<button data-gr="${r}" class="${r===GR?"on":""}">${r} km</button>`).join("")}</div>`;
+ else{const mu=GD&&GQ==="m"+GP?[...new Set(GD.list.map(s=>s.mun))].sort((a,b)=>a.localeCompare(b,"es")):[];
+  z=`<div class="fl"><select id="gpv">${Object.keys(PV).sort((a,b)=>PV[a].localeCompare(PV[b],"es")).map(k=>`<option value="${k}" ${k===GP?"selected":""}>${PV[k]}</option>`).join("")}</select>
+  <select id="gmu"><option value="">Toda la provincia</option>${mu.map(m=>`<option ${m===GU?"selected":""}>${esc(m)}</option>`).join("")}</select></div>`}
+ const base=(GD&&GQ===gQ()?GD.list:[]).filter(s=>s.p[GF]!=null&&(GM==="c"||!GU||s.mun===GU));
+ const bm={};base.forEach(s=>{bm[s.rot]=(bm[s.rot]||0)+1});if(GB&&!bm[GB])GB="";
+ const br=Object.keys(bm).sort((a,b)=>bm[b]-bm[a]||a.localeCompare(b,"es"));
+ z+=`<div class="fl"><div class="op" style="flex:1;margin:0"><button data-go="p" class="${GO==="p"?"on":""}">Por precio</button><button data-go="d" class="${GO==="d"?"on":""}">Por distancia</button></div></div>
+  <div class="fl"><select id="gbr"><option value="">Todas las marcas</option>${br.map(b=>`<option value="${esc(b)}" ${b===GB?"selected":""}>${esc(b)} (${bm[b]})</option>`).join("")}</select>
+  <div class="ty" style="margin:0"><button class="tg ${GA?"on":""}" data-gt="1">Abierta ahora</button></div></div>`;
+ if(zn.dataset.k!==z){zn.innerHTML=z;zn.dataset.k=z}
+ if(GL){ls.innerHTML=`<div class="emp">Buscando gasolineras…</div>`;return}
+ if(GE&&!GD){ls.innerHTML=`<div class="emp">${esc(GE)}<br><button class="lk" data-gref="1">Reintentar</button></div>`;return}
+ if(!GD||GQ!==gQ()){ls.innerHTML="";return}
+ let L=base.filter(s=>(!GB||s.rot===GB)).map(s=>{const o={...s};o.k=GPOS&&s.lat!=null&&s.lon!=null?kmd(GPOS.lat,GPOS.lon,s.lat,s.lon):(s.km!=null?s.km:null);o.ab=abierta(s.hor);return o});
+ if(GA)L=L.filter(s=>s.ab!==false);
+ if(GO==="d"&&!GPOS&&L.length&&!L.some(s=>s.k!=null)){ls.innerHTML=`<div class="emp">Para ordenar por distancia necesito tu ubicación.<br><button class="lk" data-gloc="1">Usar mi ubicación</button></div>`;return}
+ L.sort((a,b)=>GO==="d"?((a.k??1e9)-(b.k??1e9))||a.p[GF]-b.p[GF]:(a.p[GF]-b.p[GF])||((a.k??1e9)-(b.k??1e9)));
+ if(!L.length){ls.innerHTML=`<div class="emp">No hay gasolineras con este filtro.</div>`;return}
+ const mn=Math.min(...L.map(s=>s.p[GF])),ver=L.slice(0,GN);
+ const maps=s=>`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=driving`;
+ ls.innerHTML=ver.map(s=>{const d=s.p[GF]-mn;return`<div class="gc ${d<0.0005?"best":""}"><div class="gp"><b>${fp(s.p[GF])}</b><small>€/L${d>=0.0005?` · <span class="df">+${fp(d)}</span>`:" · la más barata"}</small></div>
+  <div class="gi"><b>${esc(s.rot)}</b>${esc(s.dir)} · ${esc(s.mun)}<br>${s.hor?esc(s.hor):"Horario no indicado"}${s.ab===true?` <span class="ab">· abierta</span>`:s.ab===false?` <span class="ce">· cerrada</span>`:""}</div>
+  <div class="gk">${s.k!=null?fk(s.k)+" km":""}${s.lat!=null?`<a href="${maps(s)}" target="_blank" rel="noopener">Ir ➜</a>`:""}</div></div>`}).join("")
+  +(L.length>GN?`<button class="big" data-gmore="1">Ver más (${L.length-GN})</button>`:"")
+  +`<div class="ft">${L.length} gasolinera${L.length===1?"":"s"} · Datos del Ministerio, ${esc(GD.fecha||"")}${GNOTE?"<br>"+esc(GNOTE):""}<br><button class="lk" data-gref="1">Actualizar</button></div>`}
+function gClick(e){const t=e.target.closest("[data-gf],[data-gm],[data-gr],[data-go],[data-gt],[data-gmore],[data-gref],[data-gloc]");if(!t)return false;const d=t.dataset;
+ if(d.gf){GF=d.gf;gs("f",GF);GN=40;mark("#gfu button","gf",GF);drawGa()}
+ else if(d.gm){if(GM!==d.gm){GM=d.gm;gs("m",GM);GN=40;GB="";GD=null;GQ="";render()}}
+ else if(d.gr){GR=+d.gr;gs("r",GR);GN=40;GD=null;GQ="";drawGa();gEnsure()}
+ else if(d.go){GO=d.go;gs("o",GO);GN=40;if(GO==="d"&&!GPOS)gpos().then(()=>drawGa()).catch(x=>{GE=GD?"":x.message;toast(x.message);drawGa()});mark("[data-go]","go",GO);drawGa()}
+ else if(d.gt){GA=!GA;gs("a",GA?1:0);GN=40;drawGa()}
+ else if(d.gmore){GN+=40;drawGa()}
+ else if(d.gref){gLoad()}
+ else if(d.gloc){gpos().then(()=>drawGa()).catch(x=>toast(x.message))}
+ return true}
+document.addEventListener("change",e=>{const i=e.target.id;if(i==="gpv"){GP=e.target.value;GU="";gs("p",GP);gs("u","");GN=40;GB="";GD=null;GQ="";gLoad()}
+ else if(i==="gmu"){GU=e.target.value;gs("u",GU);GN=40;GB="";drawGa()}
+ else if(i==="gbr"){GB=e.target.value;GN=40;drawGa()}});
+
 /* ---- Común ---- */
 const sh=$("sh"),shb=$("shb"),close=()=>sh.classList.remove("on");
 sh.addEventListener("click",e=>{if(e.target===sh)close()});
@@ -259,6 +352,7 @@ document.addEventListener("input",e=>{if(e.target.id==="nq"){NQ=e.target.value;d
 const mark=(sel,attr,val)=>document.querySelectorAll(sel).forEach(b=>b.classList.toggle("on",b.dataset[attr]===val));
 document.addEventListener("click",e=>{if(e.target.closest("#sh"))return;
  const s=e.target.closest(".seg button");if(s){V=s.dataset.v;try{localStorage.setItem("util-v",V)}catch(x){}render();return}
+ if(gClick(e))return;
  const ck=e.target.closest("[data-ck]");if(ck){const r=S.re.find(x=>x.id===ck.dataset.ck);if(!r)return;
   if(!r.pr&&r.ty==="Restaurantes"){editRe(r.id);shb.querySelector('#r-e button[data-e="1"]').click();return}
   r.pr=r.pr?0:1;if(r.pr)r.pt=Date.now();else delete r.pt;save();drawRe();toast(r.pr?"Marcada como probada":"Vuelve a pendientes");return}
