@@ -201,7 +201,7 @@ function exBlock(T,x,D){const e=dx(T,x);
   `<button class="x" data-a="delset" data-x="${x.id}" data-i="${i}" aria-label="Quitar serie">−</button>${q?`<div class="pv">Antes: ${esc(q.kg||"–")} kg × ${esc(q.reps||"–")}${q.rir!==""&&q.rir!=null?" · RIR "+esc(q.rir):""}<u data-a="cp" data-x="${x.id}" data-i="${i}">copiar</u></div>`:""}</div>`}).join("")+
  `<button class="add" data-a="addset" data-x="${x.id}">+ Serie</button><button class="save" data-a="fin" data-x="${x.id}">Ejercicio terminado</button></div>`}
 let PC=false;
-function pcInfo(T){let ex=0,se=0;T.ex.forEach(x=>{const e=dx(T,x);if(e.fin)return;ex++;se+=e.sets.filter(t=>!t.w&&!t.kg&&!t.reps).length});return{ex,se}}
+function pcInfo(T){let ex=0,se=0;T.ex.forEach(x=>{const e=dx(T,x);if(e.fin)return;ex++;se+=e.sets.filter(t=>!t.w&&!t.reps).length});return{ex,se}}
 function pcHtml(T){const w=S.wk[T.id];if(!w||Date.now()-w.st>43200000)return"";const r=pcInfo(T),all=r.ex===0;
  if(PC)return `<div id="pc" class="mini" data-a="pc" style="--c:${tcol(T)}">${all?"✓":r.ex}</div>`;
  return `<div id="pc" data-a="pc" style="--c:${tcol(T)}">${all?"<b>Completo ✓</b>":`<b>${r.ex}</b> ejercicio${r.ex===1?"":"s"}<small>${r.se} serie${r.se===1?"":"s"} por hacer</small>`}</div>`}
