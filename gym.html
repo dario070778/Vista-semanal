@@ -73,6 +73,9 @@ h2{font-size:15px;font-weight:700;color:var(--mut);margin:22px 2px 8px}
 .hint{color:var(--mut);font-size:14px;margin:8px 2px}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30}
 #toast.on{opacity:1}
+#pc{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:40;background:var(--card);color:var(--ink);border:2px solid var(--c);border-radius:16px;padding:10px 14px;box-shadow:0 6px 20px rgba(0,0,0,.45);font-size:14px;line-height:1.35;cursor:pointer;min-width:0}
+#pc b{font-size:20px;font-variant-numeric:tabular-nums}#pc small{color:var(--mut);display:block}
+#pc.mini{width:38px;height:38px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--c);color:#111;font-weight:800;font-size:16px}
 .fm{display:grid;gap:10px}.fm label{display:grid;gap:4px;font-size:13px;color:var(--mut)}.fm input{font:inherit;font-size:17px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%}
 .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .tm{font-size:44px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;margin:6px 0 10px}
@@ -197,9 +200,15 @@ function exBlock(T,x,D){const e=dx(T,x);
   (t.w?`<span></span>`:`<input type="number" inputmode="numeric" data-x="${x.id}" data-i="${i}" data-f="rir" value="${esc(t.rir)}">`)+
   `<button class="x" data-a="delset" data-x="${x.id}" data-i="${i}" aria-label="Quitar serie">−</button>${q?`<div class="pv">Antes: ${esc(q.kg||"–")} kg × ${esc(q.reps||"–")}${q.rir!==""&&q.rir!=null?" · RIR "+esc(q.rir):""}<u data-a="cp" data-x="${x.id}" data-i="${i}">copiar</u></div>`:""}</div>`}).join("")+
  `<button class="add" data-a="addset" data-x="${x.id}">+ Serie</button><button class="save" data-a="fin" data-x="${x.id}">Ejercicio terminado</button></div>`}
+let PC=false;
+function pcInfo(T){let ex=0,se=0;T.ex.forEach(x=>{const e=dx(T,x);if(e.fin)return;ex++;se+=e.sets.filter(t=>!t.w&&!t.kg&&!t.reps).length});return{ex,se}}
+function pcHtml(T){const w=S.wk[T.id];if(!w||Date.now()-w.st>43200000)return"";const r=pcInfo(T),all=r.ex===0;
+ if(PC)return `<div id="pc" class="mini" data-a="pc" style="--c:${tcol(T)}">${all?"✓":r.ex}</div>`;
+ return `<div id="pc" data-a="pc" style="--c:${tcol(T)}">${all?"<b>Completo ✓</b>":`<b>${r.ex}</b> ejercicio${r.ex===1?"":"s"}<small>${r.se} serie${r.se===1?"":"s"} por hacer</small>`}</div>`}
+function upPC(){const T=S.tpl.find(x=>x.id===cur),o=$("#pc");if(!T||view!=="s")return;const h=pcHtml(T);if(o){if(h)o.outerHTML=h;else o.remove()}else if(h)$("#app").insertAdjacentHTML("beforeend",h)}
 function sess(){const T=S.tpl.find(x=>x.id===cur);if(!T){view="home";return home()}const D=draft(T);
  $("#app").innerHTML=`<div class="bar"><button class="back" data-a="back">‹ Volver</button><span style="flex:1"></span><button class="sw${S.cmp?" on":""}" data-a="cmp"><span>Comparar</span><i></i></button></div><main style="--c:${tcol(T)}"><h1 class="st">${esc(T.name)}</h1><div class="last">${fdate(Date.now())}</div>${wbar(T)}`+
- T.ex.map(x=>exBlock(T,x,D)).join("")+`<button class="add" data-a="addex">Añadir ejercicio</button><button class="add" data-a="reset">Reiniciar sesión de hoy</button></main>`}
+ T.ex.map(x=>exBlock(T,x,D)).join("")+`<button class="add" data-a="addex">Añadir ejercicio</button><button class="add" data-a="reset">Reiniciar sesión de hoy</button></main>`+pcHtml(T)}
 const render=()=>{fix();return view==="home"?home():view==="c"?cardioV():view==="p"?stepsV():view==="h"?histV():view==="ch"?histV("c"):view==="ph"?histV("p"):view==="ant"?antV():sess()};
 function openSh(h){$("#sh").innerHTML=`<div class="sheet">${h}</div>`;$("#sh").classList.add("on")}
 function closeSh(){$("#sh").classList.remove("on");ED=null;EI=null}
@@ -213,12 +222,13 @@ function sheetEx(x,T){ED=x;const x2=x?(x.x2!=null?!!x.x2:gx2(x.name)):false;cons
  openSh(`<h3>${x?"Editar ejercicio":"Nuevo ejercicio"}</h3><label>Nombre<input id="f-n" list="dl" autocomplete="off" value="${x?esc(x.name):""}" placeholder="Ej. Pecho - Press Banca"></label><datalist id="dl">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist><div class="g2"><label>Series<input id="f-s" type="number" inputmode="numeric" min="1" max="12" value="${x?(x.n||3):4}"></label><label>Reps objetivo<input id="f-r" type="number" inputmode="numeric" value="${x&&x.reps?esc(x.reps):""}"></label></div><div class="g2"><label>Peso objetivo<input id="f-k" type="text" placeholder="60 kg" value="${x?esc(x.kg):""}"></label><label>Descanso (min)<input id="f-d" type="number" inputmode="numeric" value="${x&&x.rest?esc(x.rest):""}"></label></div><label>Músculo (para el volumen)<select id="f-m"><option value="">${x?"Automático (por el nombre)":"Elegir…"}</option>${MUS.map(m=>`<option${x&&x.mu===m?" selected":""}>${m}</option>`).join("")}</select></label><label class="chk"><input type="checkbox" id="f-x2"${x2?" checked":""}> Peso por lado (×2 en el volumen)</label><button class="big p" data-a="savex">Guardar</button>${x?`<button class="big w" data-a="delx">Quitar ejercicio</button>`:""}<button class="big" data-a="close">Cancelar</button>`)}
 function sheetInfo(x,i){EI={x:x.id,i};const f=i>=0?x.info[i]:{k:"",v:""};
  openSh(`<h3>${i>=0?"Editar información":"Nueva información"}</h3><label>Dato<input id="i-k" list="dk" autocomplete="off" value="${esc(f.k)}" placeholder="Ej. Descanso"></label><datalist id="dk">${["Peso","Repeticiones","Descanso","Tempo","Agarre","Banco","Nota"].map(n=>`<option value="${n}">`).join("")}</datalist><label>Valor<input id="i-v" autocomplete="off" value="${esc(f.v)}" placeholder="Ej. 90 s"></label><button class="big p" data-a="saveinfo">Guardar</button>${i>=0?`<button class="big w" data-a="delinfo">Quitar</button>`:""}<button class="big" data-a="close">Cancelar</button>`)}
-document.addEventListener("input",ev=>{const t=ev.target,f=t.dataset&&t.dataset.f;if(!f)return;const T=S.tpl.find(y=>y.id===cur),x=T&&T.ex.find(y=>y.id===t.dataset.x);if(x){const st=dx(T,x).sets[+t.dataset.i];st[f]=t.value;if(x.flag&&f!=="rir"&&!st.w&&t.value)x.flag=false;save()}});
+document.addEventListener("input",ev=>{const t=ev.target,f=t.dataset&&t.dataset.f;if(!f)return;const T=S.tpl.find(y=>y.id===cur),x=T&&T.ex.find(y=>y.id===t.dataset.x);if(x){const st=dx(T,x).sets[+t.dataset.i];st[f]=t.value;if(x.flag&&f!=="rir"&&!st.w&&t.value)x.flag=false;save();upPC()}});
 document.addEventListener("click",ev=>{
  if(ev.target.id==="sh"){closeSh();return}
  const t=ev.target.closest("[data-a]");if(!t)return;
  const a=t.dataset.a,T=S.tpl.find(y=>y.id===cur),x=T&&T.ex.find(y=>y.id===(t.dataset.x||(EI&&EI.x))),e=T&&x?dx(T,x):null;
- if(a==="open"){cur=t.dataset.id;view="s"}
+ if(a==="pc"){PC=!PC;upPC();return}
+ else if(a==="open"){cur=t.dataset.id;view="s"}
  else if(a==="back"){view=view==="ch"?"c":view==="ph"?"p":HOME()}
  else if(a==="cmp"){S.cmp=!S.cmp}
  else if(a==="newtpl"){const nm=prompt("Nombre de la sesión");if(!nm||!nm.trim())return;const N={id:uid(),name:nm.trim(),color:PAL[S.tpl.length%PAL.length],ex:[]};S.tpl.push(N);cur=N.id;view="s"}
