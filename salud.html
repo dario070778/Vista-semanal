@@ -98,19 +98,20 @@ async function tok(){let s=null;KS.forEach(k=>{const v=J(k);if(v&&v.refresh_toke
  if(s.expires_at-60>Date.now()/1000)return s.access_token;
  const r=await fetch(SB+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:SBK,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:s.refresh_token})});const j=await r.json();if(!r.ok)return null;
  const n=JSON.stringify({access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Math.floor(Date.now()/1000)+(+j.expires_in||3600)});KS.forEach(k=>localStorage.setItem(k,n));return j.access_token}
-async function rows(t){const r=await fetch(SB+"/rest/v1/vista_semanal?id=in.(gym,salud,peso,historial)&select=id,datos",{headers:{apikey:SBK,Authorization:"Bearer "+t}});if(!r.ok)throw new Error("sb "+r.status);return r.json()}
+async function rows(t){const r=await fetch(SB+"/rest/v1/vista_semanal?id=in.(gym,salud,peso,historial,edadfisica)&select=id,datos",{headers:{apikey:SBK,Authorization:"Bearer "+t}});if(!r.ok)throw new Error("sb "+r.status);return r.json()}
 /* D[fecha] = {p,k,sue,pro,lig,rem,desp,fc,vfc,vo2,km,pis,min,ka,kr,peso} */
-let D={},UPD=0,HI=[],IK=null;const IMC={};
+let D={},UPD=0,HI=[],IK=null,EF=[];const IMC={};
 function build(rs){const o={};const get=d=>o[d]||(o[d]={});
  rs.forEach(r=>{const x=r.datos||{};if(x.updatedAt>UPD)UPD=x.updatedAt;
   if(r.id==="gym")((x.state&&x.state.steps)||[]).forEach(z=>{const e=get(z.d);if(z.p>0)e.p=z.p;if(z.k>0)e.k=z.k});
+  if(r.id==="edadfisica")EF=((x.v&&x.v.c)||[]).slice().sort((a,b)=>a.d.localeCompare(b.d));
   if(r.id==="historial"){HI=((x.v&&x.v.inf)||[]).slice();IK=x.v&&x.v.ik||null}
   if(r.id==="salud")Object.entries(x.v||{}).forEach(([d,v])=>Object.assign(get(d),v));
   if(r.id==="peso")(Array.isArray(x.v)?x.v:[]).forEach(z=>{if(z.kg>0&&!get(z.d).peso)get(z.d).peso=z.kg})});
  return o}
-const cache=J("salud-cache");if(cache){D=cache.D||{};UPD=cache.U||0;HI=cache.H||[]}
+const cache=J("salud-cache");if(cache){D=cache.D||{};UPD=cache.U||0;HI=cache.H||[];EF=cache.E||[]}
 async function load(){try{const t=await tok();if(!t){msg("Sin sesión: abre Deporte e inicia sesión.");return}
-  D=build(await rows(t));localStorage.setItem("salud-cache",JSON.stringify({D,U:UPD,H:HI}));msg("");render()}
+  D=build(await rows(t));localStorage.setItem("salud-cache",JSON.stringify({D,U:UPD,H:HI,E:EF}));msg("");render()}
  catch(e){msg(navigator.onLine?"No se pudieron cargar los datos ("+e.message+").":"Sin conexión: se muestran los últimos datos guardados.")}}
 function msg(t){$("msg").textContent=t;$("msg").classList.toggle("on",!!t)}
 
@@ -123,6 +124,21 @@ function cmp(k,x,end,unit,dc=0,inv=false){if(x==null)return"";const a=avg(k,end,
 function card(lbl,col,val,unit,sub,dc=0){return`<div class="c" style="--k:${col}"><div class="l"><i></i>${lbl}</div><div class="big ${val==null?"no":""}">${val==null?"—":nf(val,dc)}${val!=null&&unit?`<small>${unit}</small>`:""}</div><div class="sub">${sub||"&nbsp;"}</div></div>`}
 function lastCard(lbl,col,k,unit,dc=0,inv=false){const l=last(k,DAY);if(!l)return card(lbl,col,null,unit,"sin datos",dc);
  return card(lbl,col,l.x,unit,l.d===DAY?(cmp(k,l.x,DAY,unit?" "+unit:"",dc,inv)||"&nbsp;"):"último: "+fdl(l.d),dc)}
+
+/* ---- Edad física (Garmin): solo se guardan los días en que cambia ---- */
+let EFA=false;
+const fdy=d=>{const x=new Date(d+"T12:00:00");return x.getDate()+" "+MES[x.getMonth()]+" "+x.getFullYear()};
+function efChart(){const W=340,H=150,L=28,R=10,T=10,B=22,t=d=>Date.parse(d+"T12:00:00"),t0=t(EF[0].d),t1=Math.max(t(HOY),t0+864e5);
+ const vs=EF.map(z=>z.v),lo=Math.floor(Math.min(...vs))-1,hi=Math.ceil(Math.max(...vs))+1;
+ const X=m=>L+(m-t0)/(t1-t0)*(W-L-R),Y=n=>T+(hi-n)/(hi-lo)*(H-T-B);let g="";
+ const step=Math.max(1,Math.ceil((hi-lo)/4));for(let n=lo;n<=hi;n+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(n)}" y2="${Y(n)}" stroke="#25252B"/><text x="${L-6}" y="${Y(n)+3}" text-anchor="end">${n}</text>`;
+ const m=new Date(t0);m.setDate(1);m.setMonth(m.getMonth()+1);for(;m.getTime()<=t1;m.setMonth(m.getMonth()+1))g+=`<text x="${X(m.getTime())}" y="${H-6}" text-anchor="middle">${MES[m.getMonth()]}</text>`;
+ let p=`M${X(t0)} ${Y(EF[0].v)}`;EF.slice(1).forEach(z=>p+=`H${X(t(z.d))}V${Y(z.v)}`);p+=`H${X(t1)}`;
+ return`<svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block">${g}<path d="${p}" fill="none" stroke="#F2B632" stroke-width="2" stroke-linejoin="round"/>${EF.map(z=>`<circle cx="${X(t(z.d))}" cy="${Y(z.v)}" r="2.4" fill="#F2B632"/>`).join("")}</svg>`}
+function efHTML(){if(!EF.length)return"";const u=EF[EF.length-1],L=EF.map((z,i)=>({d:z.d,v:z.v,df:i?z.v-EF[i-1].v:null})).reverse();
+ const fila=z=>`<div style="display:flex;gap:10px;padding:7px 4px;border-top:1px solid var(--ln);font-size:14px"><span style="flex:1;color:var(--mut)">${fdy(z.d)}</span><b>${nf(z.v,1)}</b><span class="${z.df==null?"":z.df<0?"up":"dw"}" style="width:52px;text-align:right">${z.df==null?"":(z.df<0?"▼ ":"▲ ")+nf(Math.abs(z.df),1)}</span></div>`;
+ return`<h2>Edad física</h2><div class="ch"><div class="hd"><b style="font-size:40px">${nf(u.v,1)}</b><span>años · desde el ${fdy(u.d)}</span></div>${efChart()}${(EFA?L:L.slice(0,5)).map(fila).join("")}${L.length>5?`<button id="efv" style="display:block;width:100%;border:0;background:none;color:var(--acc);font:700 14px -apple-system,system-ui,sans-serif;padding:10px;cursor:pointer">${EFA?"Ver menos":"Ver los "+L.length+" cambios"}</button>`:""}</div>`}
+document.addEventListener("click",e=>{if(e.target.id==="efv"){EFA=!EFA;render()}});
 
 /* ---- Pantalla ---- */
 const MET={p:["Pasos","--pas","",0,"bar"],k:["Calorías","--kc","kcal",0,"bar"],sue:["Sueño","--sue","h",1,"bar"],fc:["FC reposo","--fc","ppm",0,"line"],km:["Distancia","--pas","km",1,"bar"],peso:["Peso","--peso","kg",1,"line"]};
@@ -140,6 +156,7 @@ function render(){document.querySelectorAll(".seg button").forEach(b=>b.classLis
   card("Calorías","var(--kc)",v(DAY,"k"),"kcal",cmp("k",v(DAY,"k"),DAY," kcal"))+
   `<div class="c" style="--k:var(--sue)"><div class="l"><i></i>Sueño</div><div class="big ${su?"":"no"}">${su?Math.floor(su/60)+"<small>h</small> "+pad(Math.round(su%60))+"<small>min</small>":"—"}</div><div class="sub">${su?(cmp("sue",su,DAY," min")||"&nbsp;"):"&nbsp;"}</div></div>`+
   lastCard("FC reposo","var(--fc)","fc","ppm",0,true)+`</div>`;
+ h+=efHTML();
  /* Sueño */
  h+=`<h2>Sueño</h2><div class="c">`;
  if(su||pt){h+=`<div class="sub" style="font-size:13px">Total dormido <b style="color:var(--ink)">${hm(su||pt-(e.desp||0))}</b>${avg("sue",DAY,7)?" · media 7 días "+hm(avg("sue",DAY,7)):""}</div>`;
