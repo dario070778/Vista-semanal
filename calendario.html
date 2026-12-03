@@ -121,8 +121,13 @@ $("#ms").innerHTML=h;const cu=$("#cur");if(cu)cu.scrollIntoView();
 $("#ms").addEventListener("click",e=>{const d=e.target.closest(".d");if(d)open(d.dataset.d)});
 $("#sh").addEventListener("click",e=>{if(e.target.id==="sh"||e.target.dataset.x)$("#sh").classList.remove("on")});
 const PE='<span class="pe">Pendiente de calorías</span>';
+// Edad física (Garmin): fila "edadfisica" guarda solo los días en que cambia; aquí, el valor vigente ese día
+let EF=J("edad-fisica")||[];
+const efv=d=>{if(d>td)return null;let v=null;EF.forEach(z=>{if(z.d<=d)v=z.v});return v};
+(async()=>{try{const t=await tok();if(!t)return;const r=await fetch(SB+"/rest/v1/vista_semanal?id=eq.edadfisica&select=datos",{headers:{apikey:SBK,Authorization:"Bearer "+t}});if(!r.ok)return;const x=(await r.json())[0];const c=x&&x.datos&&x.datos.v&&x.datos.v.c;if(c){EF=c.slice().sort((a,b)=>a.d<b.d?-1:1);localStorage.setItem("edad-fisica",JSON.stringify(EF))}}catch(e){}})();
 function open(d){const x=days[d]||{w:[],c:[],s:null},dt=new Date(d+"T00:00");
  let s=`<h3>${dt.toLocaleDateString("es-ES",{weekday:"long"}).replace(/^./,c=>c.toUpperCase())} ${fd(d)}</h3>`;
+ const ef=efv(d);if(ef!=null)s+=`<p style="margin:4px 0 0">Edad física: <b>${ef.toLocaleString("es-ES",{minimumFractionDigits:1})}</b></p>`;
  if(!x.w.length&&!x.c.length&&!x.s)s+='<p class="mut">Sin actividad este día.</p>';
  if(d<td){const q=stars(d),n=nt(d);s+=`<div class="sk">${"★".repeat(q)}<i>${"☆".repeat(3-q)}</i></div><p class="mut" style="margin:2px 0 0">${n?n+(n===1?" entreno":" entrenos")+(n>3?" (máximo 3 estrellas)":""):"Sin entrenos"}</p>`}
  const vm={};let tv=0,tr=0;
