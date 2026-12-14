@@ -287,7 +287,7 @@ const scv=$("s-cv"),sctx=scv.getContext("2d");drawSub(sctx,1080,1920,"",0);
 document.querySelectorAll(".seg.sm button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".seg.sm button").forEach(x=>x.classList.toggle("on",x===b));$("s-tr").style.display=b.dataset.s==="tr"?"":"none";$("s-rec").style.display=b.dataset.s==="rec"?"":"none"});
 
 /* transcribir */
-let SF=null,SEG=[],sbusy=false;
+let SF=null,SEG=[],sbusy=false,SPEC=null;
 const WORKER_SRC=`import { pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 let asr=null,cur=null;
 self.onmessage=async e=>{const m=e.data;try{
@@ -302,7 +302,7 @@ async function audio16k(blob){const ab=await blob.arrayBuffer();const ac=new AC(
  const buf=await new Promise((res,rej)=>{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.catch)p.catch(rej)});try{ac.close()}catch(e){}
  const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext,off=new OC(1,Math.max(1,Math.ceil(buf.duration*16000)),16000),s=off.createBufferSource();
  s.buffer=buf;s.connect(off.destination);s.start();const r=await new Promise((res,rej)=>{off.oncomplete=ev=>res(ev.renderedBuffer);const p=off.startRendering();if(p&&p.then)p.then(res,rej)});return{data:r.getChannelData(0),dur:buf.duration}}
-function setSrc(f,name){SF=f;SEG=[];$("s-lst").innerHTML="";$("s-rgo").style.display="none";$("s-r").innerHTML="";hideP("s");stat("s-st","");
+function setSrc(f,name){SF=f;SPEC=null;SEG=[];$("s-lst").innerHTML="";$("s-rgo").style.display="none";$("s-r").innerHTML="";hideP("s");stat("s-st","");
  $("s-fi").textContent=name+(f.size?" · "+fmtB(f.size):"");$("s-tgo").disabled=!f}
 $("s-f").onchange=e=>{const f=e.target.files[0];if(f)setSrc(f,f.name)};
 function drawSeg(){const box=$("s-lst");box.innerHTML="";
@@ -313,7 +313,7 @@ function drawSeg(){const box=$("s-lst");box.innerHTML="";
   d.querySelector("button").onclick=()=>{SEG.splice(i,1);drawSeg()};box.appendChild(d)});
  $("s-rgo").style.display=SEG.length?"flex":"none";$("s-rgo").disabled=!SEG.length}
 $("s-tgo").onclick=async()=>{if(!SF||sbusy)return;sbusy=true;$("s-tgo").disabled=true;$("s-lst").innerHTML="";$("s-rgo").style.display="none";$("s-r").innerHTML="";
- let tm=0;try{stat("s-st","Leyendo el audio…");setP("s",0.02);const a=await audio16k(SF);
+ let tm=0;try{stat("s-st","Leyendo el audio…");setP("s",0.02);const a=SPEC?{data:SPEC}:await audio16k(SF);
   const w=getWorker();await keepOn();
   const res=await new Promise((res,rej)=>{let t0=0;w.onerror=ev=>rej(new Error(ev.message||"worker"));
    w.onmessage=e=>{const m=e.data;if(m.t==="prog"){const p=m.p||{};if(p.status==="progress"&&typeof p.progress==="number"){setP("s",p.progress/100);stat("s-st","Descargando el modelo… "+Math.round(p.progress)+"% (solo la primera vez)")}else if(p.status==="ready"){stat("s-st","Modelo listo")}}
@@ -469,7 +469,20 @@ function singMix(){if(!VOICE||!TRK)return null;const tl=TRK[0],tr=TRK[1],v=VOICE
  for(let i=0;i<n;i++){const j=i+off,x=(j>=0&&j<v.length)?v[j]*gv:0;oL[i]=tl[i]*gt+x;oR[i]=tr[i]*gt+x}
  peakNorm(oL,oR);return[oL,oR]}
 async function singRender(){const m=singMix();if(!m)return;stat("k-ss","Mezclando…");
- const bl=await encodeCh(m[0],m[1],44100,192,()=>{});showRes($("k-so"),bl,base(TF.name)+" (cantado).mp3",true);stat("k-ss","Listo · "+fmtB(bl.size));$("k-sm").style.display="flex"}
+ const bl=await encodeCh(m[0],m[1],44100,192,()=>{});const nm=base(TF.name)+" (cantado).mp3";showRes($("k-so"),bl,nm,true);stat("k-ss","Listo · "+fmtB(bl.size));$("k-sm").style.display="flex";
+ const lb=document.createElement("button");lb.className="btn";lb.textContent="🎬 Vídeo con la letra";lb.onclick=()=>letraVideo(new File([bl],nm,{type:"audio/mpeg"}));$("k-so").appendChild(lb)}
+/* tu voz alineada con la pista, a 16 kHz, para transcribir la letra */
+async function voice16k(){const n=TRK[0].length,off=Math.round((VOICE.delta+(+$("k-sy").value||0))*44.1),v=VOICE.d,x=new Float32Array(n);let pk=0;
+ for(let i=0;i<n;i++){const j=i+off;if(j>=0&&j<v.length){x[i]=v[j];const a=Math.abs(x[i]);if(a>pk)pk=a}}
+ if(pk>0&&pk<0.5){const g=0.7/pk;for(let i=0;i<n;i++)x[i]*=g}
+ const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext,off2=new OC(1,Math.max(1,Math.ceil(n/44100*16000)),16000),b=off2.createBuffer(1,n,44100);b.copyToChannel(x,0);
+ const s=off2.createBufferSource();s.buffer=b;s.connect(off2.destination);s.start();
+ const r=await new Promise((res,rej)=>{off2.oncomplete=ev=>res(ev.renderedBuffer);const p=off2.startRendering();if(p&&p.then)p.then(res,rej)});return r.getChannelData(0)}
+async function letraVideo(file){if(sbusy)return;stat("k-ss","Preparando tu voz para sacar la letra…");
+ let d;try{d=await voice16k()}catch(e){stat("k-ss","No se pudo preparar la voz.",1);return}
+ stat("k-ss","");document.querySelector('.seg [data-p="sub"]').click();document.querySelector('.seg.sm [data-s="tr"]').click();
+ setSrc(file,file.name);SPEC=d;try{$("s-tr").scrollIntoView({block:"start"})}catch(e){}
+ $("s-tgo").click()}
 $("k-sm").onclick=()=>{singRender().catch(e=>stat("k-ss","No se pudo mezclar.",1))};
 $("k-sgo").onclick=async()=>{if(SING){SING.stop();return}if(!TF||sbusyK)return;
  let ms;try{ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){stat("k-ss","No tengo permiso para el micrófono. Actívalo en los ajustes de Safari.",1);return}
