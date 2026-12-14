@@ -86,10 +86,13 @@ const mlab=m=>MESES[+m.slice(5)-1]+" "+m.slice(0,4);
 const mshort=m=>MESES[+m.slice(5)-1].slice(0,3);
 const addM=(m,n)=>{const t=new Date(+m.slice(0,4),+m.slice(5)-1+n,1);return t.getFullYear()+"-"+p2(t.getMonth()+1)};
 const dlab=d=>{const t=new Date(d+"T12:00"),n=today();if(d===n)return"Hoy";if(d===dayOf(Date.now()-864e5))return"Ayer";return["domingo","lunes","martes","miércoles","jueves","viernes","sábado"][t.getDay()]+" "+t.getDate()+" "+mshort(d.slice(0,7))};
-const CATS={gasto:[["Hipoteca","🏠","#5B8DEF"],["Servicios","💡","#F2B632"],["Alimentación","🛒","#3CC892"],["Viajes","✈️","#4FC3D9"],["Ropa","👕","#C45BD0"],["Ocio","🎬","#EA9363"],["Comida a domicilio","🍕","#FF6B63"],["Varios","📦","#9A9AA3"]],
+const CATS0={gasto:[["Hipoteca","🏠","#5B8DEF"],["Servicios","💡","#F2B632"],["Alimentación","🛒","#3CC892"],["Viajes","✈️","#4FC3D9"],["Ropa","👕","#C45BD0"],["Ocio","🎬","#EA9363"],["Comida a domicilio","🍕","#FF6B63"],["Varios","📦","#9A9AA3"]],
  ingreso:[["Nómina","💼","#3CC892"],["Alquiler","🔑","#5B8DEF"],["Varios","📦","#9A9AA3"]]};
-const cinfo=(t,c)=>(CATS[t].find(x=>x[0]===c)||[c,"📦","#9A9AA3"]);
-let M=[],CFG={pres:{},fijos:[]},cur=today().slice(0,7),tab="act",F=null,onl=true;
+const PAL=["#5B8DEF","#F2B632","#3CC892","#4FC3D9","#C45BD0","#EA9363","#FF6B63","#9A9AA3","#8BC34A","#E91E63","#00BCD4","#FFC107"];
+const catAll=t=>CFG.cats&&CFG.cats[t]?CFG.cats[t].map(x=>[x.n,x.e,x.c,!!x.h]):CATS0[t].map(x=>[x[0],x[1],x[2],false]);
+const catVis=t=>catAll(t).filter(x=>!x[3]);
+const cinfo=(t,c)=>(catAll(t).find(x=>x[0]===c)||[c,"📦","#9A9AA3"]);
+let M=[],CFG={pres:{},fijos:[],cats:null},cur=today().slice(0,7),tab="act",F=null,onl=true;
 
 /* ---------- sesión y nube ---------- */
 const gs=()=>{let b=null;for(const k of SESK){try{const s=JSON.parse(localStorage.getItem(k));if(s&&s.refresh_token&&(!b||(s.expires_at||0)>(b.expires_at||0)))b=s}catch(e){}}return b};
@@ -104,7 +107,7 @@ function cache(){try{localStorage.setItem(CK,JSON.stringify({M,CFG}))}catch(e){}
 async function loadAll(){
  const r=await api("gastos?select=*&order=fecha.desc,creado_en.desc&limit=10000");M=(await r.json()).map(m=>({...m,importe:+m.importe}));
  const c=await(await api("gastos_cfg?select=id,datos")).json();
- CFG={pres:{},fijos:[]};c.forEach(x=>{if(x.id==="presupuestos")CFG.pres=x.datos||{};if(x.id==="fijos")CFG.fijos=(x.datos&&x.datos.lista)||[]});
+ CFG={pres:{},fijos:[],cats:null};c.forEach(x=>{if(x.id==="presupuestos")CFG.pres=x.datos||{};if(x.id==="fijos")CFG.fijos=(x.datos&&x.datos.lista)||[];if(x.id==="categorias")CFG.cats=(x.datos&&x.datos.lista)||null});
  cache();dot("#2e9e4f")}
 async function sync(){
  if(!gs()){dot("#999");showLogin();return}
@@ -149,7 +152,8 @@ function vRes(){
  <div class="cd">${L.map(([c,v])=>`<div class="leg"><i style="background:${cinfo(T,c)[2]}"></i><b>${cinfo(T,c)[1]} ${esc(c)}</b><span>${Math.round(v/tot*100)}%</span><b style="flex:none">${fm(v)}</b></div>`).join("")}</div>`;
  return h}
 function vMes(){
- const end=today().slice(0,7),ms=[];for(let i=11;i>=0;i--)ms.push(addM(end,-i));
+ const end=today().slice(0,7);let first=M.length?M.reduce((a,x)=>x.fecha<a?x.fecha:a,"9999-99").slice(0,7):end;if(first>end)first=end;
+ let ms=[];for(let m=first;m<=end;m=addM(m,1))ms.push(m);ms=ms.slice(-12);
  const D=ms.map(m=>{const a=inM(m);return{m,i:sum(a,"ingreso"),g:sum(a,"gasto")}}),mx=Math.max(...D.flatMap(d=>[d.i,d.g]),1);
  const W=380,H=150,bw=11,gap=(W-24)/12;
  const bars=D.map((d,k)=>{const x=12+k*gap,hi=d.i/mx*(H-30),hg=d.g/mx*(H-30);return`<rect x="${x}" y="${H-18-hi}" width="${bw}" height="${hi}" rx="2" fill="#2ECC8F"/><rect x="${x+bw+1}" y="${H-18-hg}" width="${bw}" height="${hg}" rx="2" fill="#FF6B63"/><text x="${x+bw}" y="${H-4}" text-anchor="middle" fill="#9A9AA3" font-size="10" font-weight="500">${mshort(d.m)}</text>`}).join("");
@@ -157,22 +161,25 @@ function vMes(){
  [...D].reverse().forEach(d=>{const s=d.i-d.g;h+=`<button class="it" data-a="gom" data-m="${d.m}"><div class="t"><b style="text-transform:capitalize">${mlab(d.m)}</b><span>Ingresos ${fm0(d.i)} · Gastos ${fm0(d.g)}</span></div><div class="a ${s<0?"ko":"ok"}">${s>0?"+":""}${fm0(s)}</div></button>`});
  return h}
 function vPre(){
- const a=inM(cur),sp=Object.fromEntries(byCat(a,"gasto")),tb=Object.values(CFG.pres).reduce((s,v)=>s+(+v||0),0),ts=CATS.gasto.reduce((s,c)=>s+(CFG.pres[c[0]]?(sp[c[0]]||0):0),0);
+ const a=inM(cur),sp=Object.fromEntries(byCat(a,"gasto")),LC=catAll("gasto").filter(x=>!x[3]||sp[x[0]]),tb=Object.values(CFG.pres).reduce((s,v)=>s+(+v||0),0),ts=LC.reduce((s,c)=>s+(CFG.pres[c[0]]?(sp[c[0]]||0):0),0);
  let h=mhead()+`<div class="cd"><div class="mut">Presupuesto del mes</div><div class="big">${tb?fm0(ts)+" <span class='mut' style='font-size:16px'>de "+fm0(tb)+"</span>":"Sin definir"}</div></div><div class="mut" style="margin:0 4px 6px">Toca una categoría para fijar su límite mensual.</div>`;
- CATS.gasto.forEach(([c,e,col])=>{const b=+CFG.pres[c]||0,s=sp[c]||0,p=b?s/b:0,cc=p>=1?"var(--bad)":p>=.8?"var(--warn)":"var(--acc)";h+=`<button class="it" style="display:block" data-a="pres" data-c="${esc(c)}"><div class="row"><b>${e} ${esc(c)}</b><span class="mut">${b?fm0(s)+" / "+fm0(b):(s?fm0(s)+" · sin límite":"Sin límite")}</span></div>${b?`<div class="pb"><i style="width:${Math.min(100,p*100)}%;background:${cc}"></i></div><div class="mut" style="margin-top:5px">${s>b?"Te has pasado "+fm0(s-b):"Quedan "+fm0(b-s)}</div>`:""}</button>`});
+ LC.forEach(([c,e,col])=>{const b=+CFG.pres[c]||0,s=sp[c]||0,p=b?s/b:0,cc=p>=1?"var(--bad)":p>=.8?"var(--warn)":"var(--acc)";h+=`<button class="it" style="display:block" data-a="pres" data-c="${esc(c)}"><div class="row"><b>${e} ${esc(c)}</b><span class="mut">${b?fm0(s)+" / "+fm0(b):(s?fm0(s)+" · sin límite":"Sin límite")}</span></div>${b?`<div class="pb"><i style="width:${Math.min(100,p*100)}%;background:${cc}"></i></div><div class="mut" style="margin-top:5px">${s>b?"Te has pasado "+fm0(s-b):"Quedan "+fm0(b-s)}</div>`:""}</button>`});
  return h}
+function vCats(){
+ const sec=(t,l)=>`<div class="row" style="margin-top:12px"><b>${l}</b><div class="chips"><button data-a="newcat" data-t="${t}">+ Añadir</button></div></div><div class="chips" style="margin-top:8px">${catAll(t).map(c=>`<button data-a="editcat" data-t="${t}" data-c="${esc(c[0])}" style="${c[3]?"opacity:.45":""}">${c[1]} ${esc(c[0])}${c[3]?" (oculta)":""}</button>`).join("")}</div>`;
+ return`<div class="cd"><b>Categorías</b><div class="mut">Añade, renombra u oculta las tuyas.</div>${sec("gasto","Gastos")}${sec("ingreso","Ingresos")}</div>`}
 function vAju(){
  const fs=CFG.fijos||[];
  let h=`<h1>Ajustes</h1><div class="cd"><div class="row"><b>Movimientos fijos</b><button class="chips" style="border:0;background:none;padding:0"><button data-a="newfijo">+ Añadir</button></button></div><div class="mut">Se apuntan solos cada mes (hipoteca, nómina…).</div>`;
  h+=fs.length?fs.map(x=>{const c=cinfo(x.tipo,x.cat);return`<button class="it" style="background:var(--card2);margin-top:8px;${x.activo===false?"opacity:.5":""}" data-a="editfijo" data-id="${x.id}"><div class="ic" style="background:${c[2]}26">${c[1]}</div><div class="t"><b>${esc(x.cat)}</b><span>Día ${x.dia} · desde ${mshort(x.desde)} ${x.desde.slice(0,4)}${x.nota?" · "+esc(x.nota):""}</span></div><div class="a ${x.tipo==="ingreso"?"ok":""}">${x.tipo==="ingreso"?"+":"−"}${fm(x.imp)}</div></button>`}).join(""):`<div class="emp" style="padding:16px">Aún no tienes ninguno.</div>`;
- h+=`</div><div class="cd"><b>Exportar</b><div class="mut">Archivo CSV para Excel.</div><button class="bt" data-a="csv" data-w="mes">Mes actual (${mlab(cur)})</button><button class="bt" data-a="csv" data-w="all">Todos los movimientos</button></div>
+ h+=`</div>`+vCats()+`<div class="cd"><b>Exportar</b><div class="mut">Archivo CSV para Excel.</div><button class="bt" data-a="csv" data-w="mes">Mes actual (${mlab(cur)})</button><button class="bt" data-a="csv" data-w="all">Todos los movimientos</button></div>
  <div class="cd"><b>Sesión</b><div class="mut">${gs()?"Sesión iniciada. Se comparte con tus otras apps.":"Sin sesión."}</div><button class="bt" data-a="sync">Sincronizar ahora</button></div>`;
  return h}
 function render(){nav();const v=$("#v"),st=v.scrollTop;v.innerHTML={act:vAct,res:vRes,mes:vMes,pre:vPre,aju:vAju}[tab]();v.scrollTop=st}
 
 /* ---------- hojas ---------- */
 const sh=h=>{$("#shc").innerHTML=h;$("#sh").classList.add("on")},shx=()=>{$("#sh").classList.remove("on");F=F&&F.rt?{rt:F.rt}:null};
-const chips=(t,sel)=>`<div class="chips" id="cc">${CATS[t].map(c=>`<button data-a="cat" data-c="${esc(c[0])}" class="${sel===c[0]?"on":""}">${c[1]} ${esc(c[0])}</button>`).join("")}</div>`;
+const chips=(t,sel)=>{const L=catVis(t);if(sel&&!L.find(x=>x[0]===sel)){const h=catAll(t).find(x=>x[0]===sel);if(h)L.push(h)}return`<div class="chips" id="cc">${L.map(c=>`<button data-a="cat" data-c="${esc(c[0])}" class="${sel===c[0]?"on":""}">${c[1]} ${esc(c[0])}</button>`).join("")}</div>`};
 const segT=t=>`<div class="seg"><button data-a="stipo" data-t="gasto" class="${t==="gasto"?"on":""}">Gasto</button><button data-a="stipo" data-t="ingreso" class="${t==="ingreso"?"on":""}">Ingreso</button></div>`;
 function openMov(id){
  const m=id?M.find(x=>x.id===id):null;
@@ -184,6 +191,19 @@ function openFijo(id){
  const x=id?(CFG.fijos||[]).find(y=>y.id===id):null;
  F={rt:F&&F.rt,k:"fijo",id:id||null,tipo:x?x.tipo:"gasto",cat:x?x.cat:null,activo:x?x.activo!==false:true};
  sh(`<h3>${x?"Editar fijo":"Nuevo movimiento fijo"}</h3><div id="st">${segT(F.tipo)}</div><input class="imp" id="im" type="text" inputmode="decimal" placeholder="0,00" value="${x?String(x.imp).replace(".",","):""}"><label>Categoría</label><div id="cw">${chips(F.tipo,F.cat)}</div><label>Día del mes</label><input type="number" id="di" min="1" max="31" value="${x?x.dia:1}"><label>Desde (mes)</label><input type="month" id="ds" value="${x?x.desde:today().slice(0,7)}"><label>Nota (opcional)</label><input type="text" id="no" value="${esc(x?x.nota:"")}" placeholder="Ej.: Hipoteca banco"><div class="chips" style="margin-top:12px"><button data-a="tgact" id="ga" class="${F.activo?"on":""}">${F.activo?"Activo":"Pausado"}</button></div><button class="bt pri" data-a="savefijo">Guardar</button>${x?`<button class="bt del" data-a="delfijo">Eliminar</button>`:""}<button class="bt" data-a="shx">Cancelar</button>`)}
+function openCat(t,name){
+ const c=name?catAll(t).find(x=>x[0]===name):null;
+ F={rt:F&&F.rt,k:"cat",t,old:name||null};
+ const EM=["🛒","🏠","💡","✈️","👕","🎬","🍕","🚗","⛽","💊","🎁","🐶","📱","🎓","💰","🔑","💼","📦","☕","🏋️"];
+ sh(`<h3>${c?"Editar categoría":"Nueva categoría"} · ${t==="gasto"?"gasto":"ingreso"}</h3><label>Nombre</label><input type="text" id="cn" maxlength="30" value="${esc(name||"")}" placeholder="Ej.: Coche"><label>Emoji</label><input type="text" id="ce" maxlength="4" value="${c?esc(c[1]):"📦"}" style="font-size:24px;text-align:center"><div class="chips" style="margin-top:8px">${EM.map(e=>`<button data-a="pickem" data-e="${e}">${e}</button>`).join("")}</div><button class="bt pri" data-a="savecat">Guardar</button>${c?`<button class="bt" data-a="hidecat">${c[3]?"Volver a mostrar":"Ocultar"}</button><button class="bt del" data-a="delcat">Eliminar</button>`:""}<button class="bt" data-a="shx">Cancelar</button>`)}
+const catObj=t=>catAll(t).map(x=>({n:x[0],e:x[1],c:x[2],h:x[3]}));
+async function saveCats(t,L,ren){
+ const cats={gasto:catObj("gasto"),ingreso:catObj("ingreso")};cats[t]=L;
+ if(await wr(async()=>{
+  if(ren){await api("gastos?tipo=eq."+t+"&categoria=eq."+encodeURIComponent(ren[0]),{method:"PATCH",body:JSON.stringify({categoria:ren[1]})});
+   if(t==="gasto"&&CFG.pres[ren[0]]!=null){const p={...CFG.pres};p[ren[1]]=p[ren[0]];delete p[ren[0]];await putCfg("presupuestos",p);CFG.pres=p}
+   const fj=CFG.fijos.map(x=>x.tipo===t&&x.cat===ren[0]?{...x,cat:ren[1]}:x);if(fj.some((x,i)=>x!==CFG.fijos[i])){await putCfg("fijos",{lista:fj});CFG.fijos=fj}}
+  await putCfg("categorias",{lista:cats});await loadAll()})){shx();render();toast("Guardado")}}
 const impV=()=>{const v=parseFloat(String($("#im").value).replace(/\s/g,"").replace(",","."));return isFinite(v)&&v>0?Math.round(v*100)/100:null};
 async function wr(fn){try{await fn();return true}catch(e){toast(e.message==="nologin"?"Inicia sesión primero":"No se pudo guardar. ¿Hay conexión?");if(e.message==="nologin")showLogin();return false}}
 
@@ -214,6 +234,15 @@ document.addEventListener("click",async e=>{
   const l=F.id?CFG.fijos.map(y=>y.id===F.id?x:y):[...CFG.fijos,x];
   if(await wr(async()=>{await putCfg("fijos",{lista:l});CFG.fijos=l;cache();await applyFijos()})){shx();render();toast("Guardado")}}
  else if(a==="delfijo"){if(!confirm("¿Eliminar este fijo? Los movimientos ya apuntados se quedan."))return;const l=CFG.fijos.filter(y=>y.id!==F.id);if(await wr(async()=>{await putCfg("fijos",{lista:l});CFG.fijos=l;cache()})){shx();render()}}
+ else if(a==="newcat")openCat(b.dataset.t,null);else if(a==="editcat")openCat(b.dataset.t,b.dataset.c);
+ else if(a==="pickem")$("#ce").value=b.dataset.e;
+ else if(a==="savecat"){const n=$("#cn").value.trim(),e=$("#ce").value.trim()||"📦";if(!n){toast("Pon un nombre");return}
+  const all=catAll(F.t);if(all.some(x=>x[0].toLowerCase()===n.toLowerCase()&&x[0]!==F.old)){toast("Ya existe esa categoría");return}
+  const L=catObj(F.t);if(F.old){const i=L.findIndex(x=>x.n===F.old);L[i].n=n;L[i].e=e}else L.push({n,e,c:PAL[L.length%PAL.length],h:false});
+  await saveCats(F.t,L,F.old&&F.old!==n?[F.old,n]:null)}
+ else if(a==="hidecat"){const L=catObj(F.t),i=L.findIndex(x=>x.n===F.old);L[i].h=!L[i].h;await saveCats(F.t,L,null)}
+ else if(a==="delcat"){if(M.some(x=>x.tipo===F.t&&x.categoria===F.old)||CFG.fijos.some(x=>x.tipo===F.t&&x.cat===F.old)){toast("Tiene movimientos o fijos: mejor ocúltala");return}
+  if(!confirm("¿Eliminar esta categoría?"))return;await saveCats(F.t,catObj(F.t).filter(x=>x.n!==F.old),null)}
  else if(a==="csv")csv(b.dataset.w);
  else if(a==="sync"){toast("Sincronizando…");await sync();toast("Listo")}
 });
