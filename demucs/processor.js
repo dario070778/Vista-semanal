@@ -350,3 +350,56 @@ export class DemucsProcessor {
     };
   }
 }
+
+/* --- Añadido por Darío: versión de poca memoria. Solo acumula la mezcla pedida
+   (ids de pistas en `want`), cede el hilo entre trozos y libera los tensores. --- */
+function maskOne(freqOutput,t){
+  const numChannels=4,numBins=MODEL_SPEC_BINS,numFrames=MODEL_SPEC_FRAMES,n=numBins*numFrames;
+  const r={leftReal:new Float32Array(n),leftImag:new Float32Array(n),rightReal:new Float32Array(n),rightImag:new Float32Array(n)};
+  const base=t*numChannels*n;
+  r.leftReal.set(freqOutput.subarray(base,base+n));r.leftImag.set(freqOutput.subarray(base+n,base+2*n));
+  r.rightReal.set(freqOutput.subarray(base+2*n,base+3*n));r.rightImag.set(freqOutput.subarray(base+3*n,base+4*n));
+  return r;
+}
+DemucsProcessor.prototype.separateMix=async function(leftChannel,rightChannel,want){
+  if(!this.session)throw new Error('Model not loaded. Call loadModel() first.');
+  const total=leftChannel.length,stride=Math.floor(TRAINING_SAMPLES*(1-SEGMENT_OVERLAP));
+  const numSegments=Math.max(1,Math.ceil((total-TRAINING_SAMPLES)/stride)+1);
+  const oL=new Float32Array(total),oR=new Float32Array(total),weights=new Float32Array(total);
+  const segLeft=new Float32Array(TRAINING_SAMPLES),segRight=new Float32Array(TRAINING_SAMPLES);
+  let idx=0;
+  for(let start=0;start<total;start+=stride){
+    const segLen=Math.min(start+TRAINING_SAMPLES,total)-start;
+    segLeft.fill(0);segRight.fill(0);
+    segLeft.set(leftChannel.subarray(start,start+segLen));segRight.set(rightChannel.subarray(start,start+segLen));
+    const input=prepareModelInput(segLeft,segRight);
+    const wt=new this.ort.Tensor('float32',input.waveform,[1,2,TRAINING_SAMPLES]);
+    const mt=new this.ort.Tensor('float32',input.magSpec,[1,4,MODEL_SPEC_BINS,MODEL_SPEC_FRAMES]);
+    const feeds={};feeds[this.session.inputNames[0]]=wt;
+    if(this.session.inputNames.length>1)feeds[this.session.inputNames[1]]=mt;
+    const res=await this.session.run(feeds);
+    let timeData=null,timeShape=null,freqData=null;
+    for(const name of this.session.outputNames){const tn=res[name];
+      if(tn.dims.length===4&&tn.dims[2]===2){timeData=tn.data;timeShape=tn.dims}
+      else if(tn.dims.length===5&&tn.dims[2]===4){freqData=tn.data}}
+    if(!timeData)throw new Error('Could not find time-domain output tensor');
+    const nCh=timeShape[2],samples=timeShape[3];
+    const win=new Float32Array(segLen);
+    for(let i=0;i<segLen;i++){win[i]=Math.min(Math.min(i/(stride*0.5),1),Math.min((segLen-i)/(stride*0.5),1))}
+    for(const t of want){
+      let fl=null,fr=null;
+      if(freqData){const f=standaloneIspec(maskOne(freqData,t),TRAINING_SAMPLES);fl=f.left;fr=f.right}
+      const bl=t*nCh*samples,br=bl+samples;
+      for(let i=0;i<segLen;i++){
+        const l=timeData[bl+i]+(fl?(fl[i]||0):0),r=timeData[br+i]+(fr?(fr[i]||0):0);
+        oL[start+i]+=l*win[i];oR[start+i]+=r*win[i]}
+    }
+    for(let i=0;i<segLen;i++)weights[start+i]+=win[i];
+    for(const x of [wt,mt])try{x.dispose&&x.dispose()}catch(e){}
+    for(const k in res)try{res[k].dispose&&res[k].dispose()}catch(e){}
+    idx++;this.onProgress({progress:idx/numSegments,currentSegment:idx,totalSegments:numSegments});
+    await new Promise(r=>setTimeout(r,0));
+  }
+  for(let i=0;i<total;i++)if(weights[i]>0){oL[i]/=weights[i];oR[i]/=weights[i]}
+  return{left:oL,right:oR};
+};

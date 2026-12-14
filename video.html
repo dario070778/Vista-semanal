@@ -7,7 +7,7 @@
 :root{--bg:#0B0B0C;--card:#16161A;--card2:#1f1f24;--ink:#F4F1EA;--mut:#9A9AA3;--line:#26262C;--acc:#E8B64C;--bad:#FF6B63;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:600 15px -apple-system,system-ui,sans-serif}
-body{padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 40px;min-height:100vh}
+body{padding:calc(env(safe-area-inset-top,0px) + 8px) 12px calc(env(safe-area-inset-bottom,0px) + 130px);min-height:100vh}
 h1{font:800 26px -apple-system,system-ui,sans-serif;margin:6px 4px 10px}
 body.emb h1{display:none}
 .seg{display:flex;background:var(--card);border-radius:999px;padding:4px;margin:0 0 14px}
@@ -141,19 +141,16 @@ function showRes(box,blob,name,audio){
  box.innerHTML="";const url=URL.createObjectURL(blob);
  const m=document.createElement(audio?"audio":"video");m.controls=true;m.src=url;if(!audio)m.playsInline=true;box.appendChild(m);
  const file=new File([blob],name,{type:blob.type});
- const b=document.createElement("button");b.className="btn pri";b.textContent="Guardar o compartir";
+ const b=document.createElement("button");b.className="btn pri";b.textContent="Compartir";
  b.onclick=async()=>{try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}catch(e){if(e&&e.name==="AbortError")return}
   const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove()};
  box.appendChild(b);
- const d=document.createElement("button");d.className="btn";d.textContent="Descargar ("+fmtB(blob.size)+")";
- d.onclick=()=>{const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove()};
-
- box.appendChild(d);
  const x=document.createElement("button");x.className="btn";x.textContent="🗑 Descartar";
  x.onclick=()=>{try{m.pause()}catch(e){}m.removeAttribute("src");try{m.load()}catch(e){}URL.revokeObjectURL(url);box.innerHTML="";
   const st=box.previousElementSibling;if(st&&st.classList.contains("st")){st.textContent="Descartado.";st.classList.remove("err")}
   const pb=box.parentElement.querySelector(".pb");if(pb)pb.style.display="none";if(box.id==="s-r"){stat("s-st","Descartado.");stat("s-bst","")}};
- box.appendChild(x)}
+ box.appendChild(x);
+ setTimeout(()=>{try{x.scrollIntoView({block:"end",behavior:"smooth"})}catch(e){}},80)}
 
 /* ---------- Vídeo a MP3 ---------- */
 let MF=null;
@@ -382,27 +379,49 @@ function fastKaraoke(L,R,sr){const n=L.length,M=new Float32Array(n),S=new Float3
  for(let i=0;i<n;i++){M[i]=(L[i]+R[i])/2;S[i]=(L[i]-R[i])/2}
  const lo=biquad(biquad(M,"lp",150,sr),"lp",150,sr),hi=biquad(biquad(S,"hp",150,sr),"hp",150,sr),o=new Float32Array(n);
  for(let i=0;i<n;i++)o[i]=lo[i]+hi[i];return[o,o]}
-let ORT=null;
-async function getOrt(){if(ORT)return ORT;const o=await import("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.bundle.min.mjs");
- try{o.env.wasm.numThreads=1}catch(e){}ORT=o;return o}
+let ORT=null,ORTK=null;
+async function getOrt(kind){if(ORT&&ORTK===kind)return ORT;
+ const f=kind==="gpu"?"ort.webgpu.bundle.min.mjs":"ort.wasm.bundle.min.mjs";
+ const o=await import("https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/"+f);
+ try{o.env.wasm.numThreads=1}catch(e){}ORT=o;ORTK=kind;return o}
+/* modelo: se baja directo a la caché del navegador (sin copias en memoria) y solo se lee una vez */
 async function getModel(url,onp){let c=null;try{c=await caches.open("demucs-model-v1");const m=await c.match(url);if(m)return await m.arrayBuffer()}catch(e){}
- const r=await fetch(url);if(!r.ok)throw new Error("modelo "+r.status);const tot=+r.headers.get("Content-Length")||0;let buf;
- if(r.body&&tot){const rd=r.body.getReader(),parts=[];let got=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onp(got/tot)}
-  const u=new Uint8Array(got);let off=0;for(const p of parts){u.set(p,off);off+=p.length}buf=u.buffer}else buf=await r.arrayBuffer();
- try{if(c)await c.put(url,new Response(buf.slice(0),{headers:{"Content-Type":"application/octet-stream"}}))}catch(e){}
- return buf}
+ if(c){try{const r=await fetch(url);if(!r.ok)throw new Error("modelo "+r.status);const tot=+r.headers.get("Content-Length")||0;
+   if(r.body){let got=0;const rd=r.body.getReader();
+    const st=new ReadableStream({async pull(ctl){const{done,value}=await rd.read();if(done){ctl.close();return}got+=value.length;if(tot)onp(got/tot);ctl.enqueue(value)},cancel(){try{rd.cancel()}catch(e){}}});
+    await c.put(url,new Response(st,{headers:{"Content-Type":"application/octet-stream"}}));const m=await c.match(url);if(m)return await m.arrayBuffer()}}
+  catch(e){try{await c.delete(url)}catch(_){}}}
+ const r=await fetch(url);if(!r.ok)throw new Error("modelo "+r.status);return await r.arrayBuffer()}
+/* marca de "en curso": si Safari cierra la página a mitad, la próxima vez lo sabemos y usamos el modo seguro */
+const KS="k-ai-st",KOK="k-ai-ok",STG={audio:"preparar el audio",motor:"cargar el motor",modelo:"descargar el modelo",carga:"cargar el modelo",sep:"separar la voz"};
+const aiMark=o=>{try{o?localStorage.setItem(KS,JSON.stringify(o)):localStorage.removeItem(KS)}catch(e){}};
+const aiPrev=()=>{try{return JSON.parse(localStorage.getItem(KS)||"null")}catch(e){return null}};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function aiCore(file,which,kind,onst,onp){
+ const pre=kind==="wasm"?"Modo seguro · ":"",mk=(stage,x)=>aiMark({run:1,kind,stage,x:x||0,t:Date.now()});
+ mk("audio");onst(pre+"Preparando el audio…");const[L,R]=await decodeAt(file,44100,2);
+ mk("motor");onst(pre+"Cargando el motor de IA…");const ort=await getOrt(kind);const {DemucsProcessor,CONSTANTS}=await import("./demucs/index.js?v=2");
+ mk("modelo");onst(pre+"Descargando el modelo (solo la primera vez)…");
+ const url=CONSTANTS.DEFAULT_MODEL_URL;let last=-1;
+ const so={executionProviders:kind==="gpu"?["webgpu","wasm"]:["wasm"],graphOptimizationLevel:"basic",enableCpuMemArena:false,enableMemPattern:false};
+ let t0=0,lastMk=-1;
+ const pr=new DemucsProcessor({ort,sessionOptions:so,onProgress:({progress})=>{onp(0.3+progress*0.6);
+  const pc=Math.round(progress*100);if(pc-lastMk>=5){lastMk=pc;mk("sep",pc)}
+  let eta="";if(progress>0.03&&progress<0.97){const left=(Date.now()-t0)/progress*(1-progress)/1000;eta=" · faltan ~"+(left>=90?Math.round(left/60)+" min":Math.max(5,Math.round(left/5)*5)+" s")}
+  onst(pre+"Separando la voz… "+pc+"%"+eta)}});
+ {let buf=await getModel(url,f=>{onp(f*0.3);const pc=Math.round(f*100);if(pc!==last){last=pc;onst(pre+"Descargando el modelo… "+pc+"%")}});
+  mk("carga");onst(pre+"Cargando el modelo…");onp(0.3);await pr.loadModel(buf);buf=null}
+ mk("sep",0);t0=Date.now();onst(pre+"Separando la voz…");
+ let res;try{res=await pr.separateMix(L,R,which==="voc"?[3]:[0,1,2])}finally{try{await pr.session.release()}catch(e){}}
+ return[res.left,res.right,44100]}
 async function aiKaraoke(file,which,onst,onp){
- onst("Preparando el audio…");const[L,R]=await decodeAt(file,44100,2);
- const ort=await getOrt();const {DemucsProcessor,CONSTANTS}=await import("./demucs/index.js");
- onst("Descargando el modelo (solo la primera vez)…");const url=CONSTANTS.DEFAULT_MODEL_URL;
- const buf=await getModel(url,f=>{onp(f*0.3);onst("Descargando el modelo… "+Math.round(f*100)+"%")});
- onst("Cargando el modelo…");onp(0.3);
- const pr=new DemucsProcessor({ort,sessionOptions:{executionProviders:["webgpu","wasm"]},onProgress:({progress})=>{onp(0.3+progress*0.6);onst("Separando la voz… "+Math.round(progress*100)+"%")}});
- await pr.loadModel(buf);onst("Separando la voz…");
- const res=await pr.separate(L,R);const n=L.length,oL=new Float32Array(n),oR=new Float32Array(n);
- if(which==="voc"){oL.set(res.vocals.left);oR.set(res.vocals.right)}
- else{for(const k of["drums","bass","other"]){const s=res[k];for(let i=0;i<n;i++){oL[i]+=s.left[i];oR[i]+=s.right[i]}}}
- return[oL,oR,44100]}
+ const pv=aiPrev();let kind="gpu";try{kind=localStorage.getItem(KOK)||"gpu"}catch(e){}
+ if(pv&&pv.run){kind="wasm";try{localStorage.setItem(KOK,"wasm")}catch(e){}aiMark(null);
+  onst("La vez anterior Safari cerró la página al "+(STG[pv.stage]||"procesar")+(pv.stage==="sep"?" ("+pv.x+"%)":"")+". Pruebo en modo seguro: es más lento pero gasta menos memoria.");await wait(4500)}
+ try{const r=await aiCore(file,which,kind,onst,onp);aiMark(null);try{localStorage.setItem(KOK,kind)}catch(e){}return r}
+ catch(e){if(kind==="gpu"){aiMark(null);try{localStorage.setItem(KOK,"wasm")}catch(_){}onst("La GPU no pudo con esto. Pruebo en modo seguro (más lento)…");await wait(2500);
+   try{const r=await aiCore(file,which,"wasm",onst,onp);aiMark(null);return r}catch(e2){aiMark(null);throw e2}}
+  aiMark(null);throw e}}
 $("k-go").onclick=async()=>{if(!KF||kbusy)return;kbusy=true;const g=$("k-go");g.disabled=true;$("k-o").innerHTML="";setP("k",0.02);await keepOn();
  const ai=$("k-m").value==="ai",which=$("k-r").value;
  try{let L,R,sr;
@@ -411,7 +430,7 @@ $("k-go").onclick=async()=>{if(!KF||kbusy)return;kbusy=true;const g=$("k-go");g.
   peakNorm(L,R);stat("k-s","Guardando como MP3…");
   const bl=await encodeCh(L,R,sr,+$("k-q").value,v=>setP("k",(ai?0.9:0.5)+v*0.1));setP("k",1);
   stat("k-s","Listo · "+fmtB(bl.size));showRes($("k-o"),bl,base(KF.name)+(which==="voc"&&ai?" (voz)":" (karaoke)")+".mp3",true)}
- catch(e){hideP("k");stat("k-s",ai?"No se pudo con la IA ("+String(e&&e.message||e).slice(0,70)+"). Comprueba la conexión, prueba con una canción más corta o usa el modo Rápido.":"No se pudo procesar este archivo.",1)}
+ catch(e){hideP("k");stat("k-s",ai?"No se pudo con la IA ("+String(e&&e.message||e).slice(0,70)+"). Comprueba la conexión o prueba con una canción más corta.":"No se pudo procesar este archivo.",1)}
  freeOn();kbusy=false;g.disabled=false};
 </script>
 </body></html>
