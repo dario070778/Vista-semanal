@@ -66,6 +66,7 @@ input[type=range]{width:150px;accent-color:var(--acc)}
  <div class="mut">Une fotos y vídeos en un solo vídeo, en el orden que quieras, como un pase de diapositivas. Se graba en tiempo real: dura lo que duren los vídeos y las fotos, y hay que mantener la pantalla encendida.</div>
  <div style="display:flex;gap:8px"><label class="btn" style="flex:1">🎬 Añadir vídeos<input type="file" id="u-fv" accept="video/*" multiple hidden></label><label class="btn" style="flex:1">🖼 Añadir fotos<input type="file" id="u-fi" accept="image/*" multiple hidden></label></div>
  <div id="u-l"></div>
+ <button class="btn" id="u-clr" style="display:none">Vaciar lista</button>
  <div class="row"><label>Segundos por foto</label><input type="number" id="u-s2" value="3" min="1" max="30" step="0.5" inputmode="decimal"></div>
  <div class="row"><label>Formato</label><select id="u-fmt"><option value="v">Vertical 9:16</option><option value="h">Horizontal 16:9</option><option value="s">Cuadrado</option><option value="first">Como el primero</option></select></div>
  <div class="row"><label>Ajuste</label><select id="u-fit"><option value="contain">Ajustar (barras negras)</option><option value="cover">Rellenar</option></select></div>
@@ -146,7 +147,13 @@ function showRes(box,blob,name,audio){
  box.appendChild(b);
  const d=document.createElement("button");d.className="btn";d.textContent="Descargar ("+fmtB(blob.size)+")";
  d.onclick=()=>{const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove()};
- box.appendChild(d)}
+
+ box.appendChild(d);
+ const x=document.createElement("button");x.className="btn";x.textContent="🗑 Descartar";
+ x.onclick=()=>{try{m.pause()}catch(e){}m.removeAttribute("src");try{m.load()}catch(e){}URL.revokeObjectURL(url);box.innerHTML="";
+  const st=box.previousElementSibling;if(st&&st.classList.contains("st")){st.textContent="Descartado.";st.classList.remove("err")}
+  const pb=box.parentElement.querySelector(".pb");if(pb)pb.style.display="none";if(box.id==="s-r"){stat("s-st","Descartado.");stat("s-bst","")}};
+ box.appendChild(x)}
 
 /* ---------- Vídeo a MP3 ---------- */
 let MF=null;
@@ -201,7 +208,7 @@ const UL=[];let UM=null;
 const secs=()=>Math.max(1,Math.min(30,+$("u-s2").value||3));
 const durOf=it=>it.kind==="img"?secs():it.dur;
 function uiU(){listUI($("u-l"),UL,uiU,it=>it.err?"No se pudo leer":it.kind==="img"?"Foto · "+secs()+" s":"Vídeo · "+fmtT(it.dur)+" · "+it.w+"×"+it.h,true);
- $("u-go").disabled=!UL.some(x=>!x.err);
+ $("u-go").disabled=!UL.some(x=>!x.err);$("u-clr").style.display=UL.length?"flex":"none";
  const t=UL.filter(x=>!x.err).reduce((a,b)=>a+durOf(b),0);if(UL.length)stat("u-s","Total: "+fmtT(t)+(t>600?" · muy largo, puede fallar":""))}
 function meta(url){return new Promise(res=>{const v=document.createElement("video");v.preload="metadata";v.muted=true;v.playsInline=true;
  v.onloadedmetadata=()=>res({dur:v.duration||0,w:v.videoWidth,h:v.videoHeight});v.onerror=()=>res(null);v.src=url})}
@@ -213,6 +220,7 @@ async function addU(e){const fs=[...e.target.files];e.target.value="";
  uiU()}
 $("u-fv").onchange=addU;$("u-fi").onchange=addU;
 $("u-s2").oninput=uiU;
+$("u-clr").onclick=()=>{UL.forEach(it=>URL.revokeObjectURL(it.url));UL.length=0;$("u-r").innerHTML="";hideP("u");stat("u-s","");uiU()};
 $("u-m").onchange=e=>{UM=asAudio(e.target.files[0])||null;$("u-mi").textContent=UM?"🎵 "+UM.name+" (sustituye al sonido de los vídeos)":""};
 $("u-go").onclick=async()=>{const L=UL.filter(x=>!x.err);if(!L.length)return;const g=$("u-go");g.disabled=true;$("u-r").innerHTML="";
  const hasV=L.some(x=>x.kind==="vid"),sec=secs(),ms=sec*1000,FD=Math.min(600,ms/2),fade=$("u-fade").value==="1",cover=$("u-fit").value==="cover",kf=$("u-fmt").value;
