@@ -55,7 +55,7 @@ input[type=range]{width:150px;accent-color:var(--acc)}
 
 <section class="pn on" id="p-mp3"><div class="cd">
  <div class="mut">Saca el audio de un vídeo (o de un audio) y lo guarda como MP3. Todo se hace en tu móvil.</div>
- <label class="btn">🎞 Elegir vídeo<input type="file" id="m-f" accept="video/*,audio/*" hidden></label>
+ <label class="btn">🎞 Elegir vídeo<input type="file" id="m-f" hidden></label>
  <div class="st" id="m-i"></div>
  <div class="row"><label>Calidad</label><select id="m-q"><option value="128">128 kbps</option><option value="192" selected>192 kbps</option><option value="256">256 kbps</option></select></div>
  <button class="btn pri" id="m-go" disabled>Convertir a MP3</button>
@@ -70,7 +70,7 @@ input[type=range]{width:150px;accent-color:var(--acc)}
  <div class="row"><label>Formato</label><select id="u-fmt"><option value="v">Vertical 9:16</option><option value="h">Horizontal 16:9</option><option value="s">Cuadrado</option><option value="first">Como el primero</option></select></div>
  <div class="row"><label>Ajuste</label><select id="u-fit"><option value="contain">Ajustar (barras negras)</option><option value="cover">Rellenar</option></select></div>
  <div class="row"><label>Fundido entre fotos</label><select id="u-fade"><option value="1">Sí</option><option value="0">No</option></select></div>
- <label class="btn">🎵 Música (opcional)<input type="file" id="u-m" accept="audio/*" hidden></label>
+ <label class="btn">🎵 Música (opcional)<input type="file" id="u-m" hidden></label>
  <div class="st" id="u-mi"></div>
  <button class="btn pri" id="u-go" disabled>Crear vídeo</button>
  <div class="pb" id="u-pb"><i></i></div><div class="st" id="u-s"></div><div class="res" id="u-r"></div>
@@ -97,7 +97,7 @@ input[type=range]{width:150px;accent-color:var(--acc)}
  </div>
  <div class="cd" id="s-rec" style="display:none">
   <div class="mut">Habla y los subtítulos salen a la vez. Al parar, se guarda el vídeo. Si quieres música, elígela: suena al pulsar el botón y se mezcla con tu voz. Usa auriculares para que la música no entre por el micrófono.</div>
-  <label class="btn">🎵 Elegir canción (opcional)<input type="file" id="s-bm" accept="audio/*" hidden></label>
+  <label class="btn">🎵 Elegir canción (opcional)<input type="file" id="s-bm" hidden></label>
   <div class="st" id="s-bmi"></div>
   <div class="row"><label>Volumen de la música</label><input type="range" id="s-bv" min="0" max="100" value="40"></div>
   <button class="btn pri" id="s-bgo">🎙 Empezar a grabar</button>
@@ -123,6 +123,7 @@ let wl=null;
 async function keepOn(){try{if(navigator.wakeLock)wl=await navigator.wakeLock.request("screen")}catch(e){}}
 function freeOn(){try{wl&&wl.release()}catch(e){}wl=null}
 const AC=window.AudioContext||window.webkitAudioContext;
+const asAudio=f=>f&&!f.type?new File([f],f.name,{type:"audio/mpeg"}):f;
 
 function showRes(box,blob,name,audio){
  box.innerHTML="";const url=URL.createObjectURL(blob);
@@ -138,7 +139,7 @@ function showRes(box,blob,name,audio){
 
 /* ---------- Vídeo a MP3 ---------- */
 let MF=null;
-$("m-f").onchange=e=>{MF=e.target.files[0]||null;$("m-r").innerHTML="";hideP("m");stat("m-s","");
+$("m-f").onchange=e=>{MF=asAudio(e.target.files[0])||null;$("m-r").innerHTML="";hideP("m");stat("m-s","");
  $("m-i").textContent=MF?MF.name+" · "+fmtB(MF.size):"";$("m-go").disabled=!MF;
  if(MF&&MF.size>400e6)stat("m-s","Archivo muy grande: puede fallar por falta de memoria.",1)};
 async function toMp3(file,kbps,onp){
@@ -201,7 +202,7 @@ async function addU(e){const fs=[...e.target.files];e.target.value="";
  uiU()}
 $("u-fv").onchange=addU;$("u-fi").onchange=addU;
 $("u-s2").oninput=uiU;
-$("u-m").onchange=e=>{UM=e.target.files[0]||null;$("u-mi").textContent=UM?"🎵 "+UM.name+" (sustituye al sonido de los vídeos)":""};
+$("u-m").onchange=e=>{UM=asAudio(e.target.files[0])||null;$("u-mi").textContent=UM?"🎵 "+UM.name+" (sustituye al sonido de los vídeos)":""};
 $("u-go").onclick=async()=>{const L=UL.filter(x=>!x.err);if(!L.length)return;const g=$("u-go");g.disabled=true;$("u-r").innerHTML="";
  const hasV=L.some(x=>x.kind==="vid"),sec=secs(),ms=sec*1000,FD=Math.min(600,ms/2),fade=$("u-fade").value==="1",cover=$("u-fit").value==="cover",kf=$("u-fmt").value;
  let W,H;if(kf==="first")[W,H]=dims("first",L[0]);else if(hasV)[W,H]=dims(kf);else{W=kf==="h"?1920:1080;H=kf==="v"?1920:1080}
@@ -308,7 +309,7 @@ $("s-rgo").onclick=async()=>{if(!SF||!SEG.length||sbusy)return;sbusy=true;const 
 
 /* grabarme con subtítulos en directo */
 let REC=null,BM=null,BMG=null;
-$("s-bm").onchange=e=>{BM=e.target.files[0]||null;$("s-bmi").textContent=BM?"🎵 "+BM.name:""};
+$("s-bm").onchange=e=>{BM=asAudio(e.target.files[0])||null;$("s-bmi").textContent=BM?"🎵 "+BM.name:""};
 $("s-bv").oninput=()=>{if(BMG)BMG.gain.value=(+$("s-bv").value)/100};
 $("s-bgo").onclick=async()=>{const b=$("s-bgo");
  if(REC){REC.stop();return}

@@ -144,7 +144,7 @@ addEventListener("online",sync);document.addEventListener("visibilitychange",()=
 let V="no",NG=null,NQ="",NS=0,RT="",RE="p",RQ="";
 try{RE=localStorage.getItem("util-re")||"p"}catch(e){}
 function render(){document.querySelectorAll(".seg button").forEach(b=>b.classList.toggle("on",b.dataset.v===V));
- document.body.classList.toggle("gx",V==="gx"||V==="vd");$("out").innerHTML=V==="re"?recs():V==="ga"?gas():V==="gx"?'<iframe id="gxf" src="gastos.html?v=8"></iframe>':V==="vd"?'<iframe id="gxf" allow="microphone; web-share" src="video.html?v=3"></iframe>':notas();V==="re"?drawRe():V==="ga"?drawGa():V==="gx"||V==="vd"?0:drawNo();if(V==="ga")gEnsure()}
+ document.body.classList.toggle("gx",V==="gx"||V==="vd");$("out").innerHTML=V==="re"?recs():V==="ga"?gas():V==="gx"?'<iframe id="gxf" src="gastos.html?v=8"></iframe>':V==="vd"?'<iframe id="gxf" allow="microphone; web-share" src="video.html?v=4"></iframe>':notas();V==="re"?drawRe():V==="ga"?drawGa():V==="gx"||V==="vd"?0:drawNo();if(V==="ga")gEnsure()}
 
 /* ---- Notas ---- */
 function notas(){const vg=S.gr.filter(g=>!S.gh.includes(g)),noc=S.no.filter(isHid).length;
