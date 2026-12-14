@@ -13,7 +13,7 @@ button,input,textarea{font:inherit;color:inherit}
 .top{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
 .top h1{flex:1;margin:0;font:800 28px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap;font-size:23px}
 .seg{display:flex;background:var(--card);border-radius:999px;padding:4px;width:fit-content;margin:0 auto 16px}
-.seg button{border:0;background:none;padding:10px 13px;border-radius:999px;font-weight:800;font-size:15px;color:var(--mut);cursor:pointer}
+.seg button{border:0;background:none;padding:10px 6px;border-radius:999px;font-weight:800;font-size:14px;color:var(--mut);cursor:pointer}
 .seg button.on{background:var(--acc);color:#111}
 h2{margin:20px 2px 8px;font:800 19px 'Barlow Condensed','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);display:flex;align-items:center;gap:8px}
 h2 .lk{margin-left:auto}
@@ -91,9 +91,11 @@ h2 .lk{margin-left:auto}
 .gc .gk{flex:none;text-align:center;font-size:12px;color:var(--mut);font-weight:700}
 .gc .gk a{display:block;margin-top:5px;background:var(--acc);color:#111;border-radius:999px;padding:7px 12px;font-weight:800;font-size:13px;text-decoration:none}
 .gz .emp button{margin-top:10px}
+body.gx{padding-bottom:0;overflow:hidden}
+#gxf{display:block;width:100%;height:calc(100vh - 128px);border:0;border-radius:14px;background:#0B0B0C}
 </style></head><body>
 <div id="dot"></div>
-<div class="top"><h1>Útil</h1></div><div class="seg"><button data-v="no">Notas</button><button data-v="re">Recomendaciones</button><button data-v="ga">Gasolineras</button></div>
+<div class="top"><h1>Útil</h1></div><div class="seg"><button data-v="no">Notas</button><button data-v="re">Recomendaciones</button><button data-v="ga">Gasolineras</button><button data-v="gx">Gastos</button></div>
 <div id="out"></div>
 <div id="sh"><div class="bx" id="shb"></div></div>
 <div id="toast"></div><div id="lb"><img id="lbi" alt=""><button id="lbx">Cerrar</button></div>
@@ -132,7 +134,7 @@ async function sync(){if(busy){again=1;return}busy=1;let st="ok";
   if(!rem||dirty||la>ra){if(!rem&&!dirty&&!S.no.length&&!S.re.length&&!S.gr.length){}else{const at=la||Date.now();
    const p=await fetch(SB+"/rest/v1/vista_semanal",{method:"POST",headers:{...h,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id:ROW,datos:{v:S,updatedAt:at},actualizado_en:new Date().toISOString()})});
    if(!p.ok)throw new Error("sb");localStorage.setItem(UK,String(at));if(lat()===at)localStorage.setItem(DK,"0")}}
-  else if(ra>la&&rem.v){S=rem.v;fixS();localStorage.setItem(LK,JSON.stringify(S));localStorage.setItem(UK,String(ra));localStorage.setItem(DK,"0");if(!$("sh").classList.contains("on")&&V!=="ga")render()}}
+  else if(ra>la&&rem.v){S=rem.v;fixS();localStorage.setItem(LK,JSON.stringify(S));localStorage.setItem(UK,String(ra));localStorage.setItem(DK,"0");if(!$("sh").classList.contains("on")&&V!=="ga"&&V!=="gx")render()}}
  catch(e){st=e.message==="nologin"?"none":"off"}
  busy=0;dot(st==="ok"&&localStorage.getItem(DK)==="1"?"pending":st);if(again){again=0;setTimeout(sync,300)}}
 addEventListener("online",sync);document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});
@@ -141,7 +143,7 @@ addEventListener("online",sync);document.addEventListener("visibilitychange",()=
 let V="no",NG=null,NQ="",NS=0,RT="",RE="p",RQ="";
 try{RE=localStorage.getItem("util-re")||"p"}catch(e){}
 function render(){document.querySelectorAll(".seg button").forEach(b=>b.classList.toggle("on",b.dataset.v===V));
- $("out").innerHTML=V==="re"?recs():V==="ga"?gas():notas();V==="re"?drawRe():V==="ga"?drawGa():drawNo();if(V==="ga")gEnsure()}
+ document.body.classList.toggle("gx",V==="gx");$("out").innerHTML=V==="re"?recs():V==="ga"?gas():V==="gx"?'<iframe id="gxf" src="gastos.html?v=8"></iframe>':notas();V==="re"?drawRe():V==="ga"?drawGa():V==="gx"?0:drawNo();if(V==="ga")gEnsure()}
 
 /* ---- Notas ---- */
 function notas(){const vg=S.gr.filter(g=>!S.gh.includes(g)),noc=S.no.filter(isHid).length;
