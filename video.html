@@ -125,7 +125,21 @@ input[type=range]{width:150px;accent-color:var(--acc)}
  <div class="pb" id="k-pb"><i></i></div><div class="st" id="k-s"></div><div class="res" id="k-o"></div>
  <a class="btn" id="k-full" href="video.html?full=1" target="_top">⛶ Abrir Edición a pantalla completa</a>
  <div class="mut" style="margin-top:6px">Si la IA se cierra, ábrela a pantalla completa: así el iPhone dedica toda la memoria a la canción.</div>
-</div></section>
+</div>
+<div class="cd" id="k-sing">
+ <div class="mut">🎙 Cantar sobre una pista: se reproduce la pista, grabas tu voz y se guarda un MP3 con las dos. Usa auriculares.</div>
+ <label class="btn">🎵 Elegir pista<input type="file" id="k-tf" hidden></label>
+ <div class="st" id="k-ti"></div>
+ <button class="btn pri" id="k-sgo" disabled>🎙 Empezar a cantar</button>
+ <div class="st" id="k-ss"></div>
+ <div class="row"><label>Mi voz</label><input type="range" id="k-sv" min="0" max="200" value="100"></div>
+ <div class="row"><label>Pista</label><input type="range" id="k-sb" min="0" max="200" value="100"></div>
+ <div class="row"><label>Sincronía (ms)</label><input type="number" id="k-sy" value="0" step="10" inputmode="numeric"></div>
+ <div class="mut" style="margin-top:4px">Si tu voz suena tarde, sube la sincronía. Después pulsa «Volver a mezclar».</div>
+ <button class="btn" id="k-sm" style="display:none">Volver a mezclar</button>
+ <div class="res" id="k-so"></div>
+</div>
+</section>
 <div id="hid"></div>
 
 <script src="lame.min.js"></script>
@@ -441,8 +455,37 @@ $("k-go").onclick=async()=>{if(!KF||kbusy)return;kbusy=true;const g=$("k-go");g.
   else{stat("k-s","Quitando la voz…");const d=await decodeAt(KF,44100,2);[L,R]=fastKaraoke(d[0],d[1],44100);sr=44100;setP("k",0.5)}
   peakNorm(L,R);stat("k-s","Guardando como MP3…");
   const bl=await encodeCh(L,R,sr,+$("k-q").value,v=>setP("k",(ai?0.9:0.5)+v*0.1));setP("k",1);
-  stat("k-s","Listo · "+fmtB(bl.size));showRes($("k-o"),bl,base(KF.name)+(which==="voc"&&ai?" (voz)":" (karaoke)")+".mp3",true)}
+  stat("k-s","Listo · "+fmtB(bl.size));{const nm=base(KF.name)+(which==="voc"&&ai?" (voz)":" (karaoke)")+".mp3";showRes($("k-o"),bl,nm,true);
+  if(!(which==="voc"&&ai)){const sb=document.createElement("button");sb.className="btn";sb.textContent="🎤 Cantar con esta pista";
+   sb.onclick=()=>{setTrack(new File([bl],nm,{type:"audio/mpeg"}),nm);try{$("k-sing").scrollIntoView({block:"start",behavior:"smooth"})}catch(e){}};$("k-o").appendChild(sb)}}}
  catch(e){hideP("k");stat("k-s",ai?"No se pudo con la IA ("+String(e&&e.message||e).slice(0,70)+"). Comprueba la conexión o prueba con una canción más corta.":"No se pudo procesar este archivo.",1)}
  freeOn();kbusy=false;g.disabled=false};
+/* ---------- Cantar sobre una pista ---------- */
+let TF=null,SING=null,VOICE=null,TRK=null,sbusyK=false;
+const setTrack=(f,label)=>{TF=f;TRK=null;VOICE=null;$("k-ti").textContent="🎵 "+label;$("k-sgo").disabled=false;$("k-so").innerHTML="";$("k-sm").style.display="none";stat("k-ss","")};
+$("k-tf").onchange=e=>{const f=asAudio(e.target.files[0]);if(f)setTrack(f,f.name)};
+function singMix(){if(!VOICE||!TRK)return null;const tl=TRK[0],tr=TRK[1],v=VOICE.d,n=tl.length;
+ const off=Math.round((VOICE.delta+(+$("k-sy").value||0))*44.1),gv=+$("k-sv").value/100,gt=+$("k-sb").value/100,oL=new Float32Array(n),oR=new Float32Array(n);
+ for(let i=0;i<n;i++){const j=i+off,x=(j>=0&&j<v.length)?v[j]*gv:0;oL[i]=tl[i]*gt+x;oR[i]=tr[i]*gt+x}
+ peakNorm(oL,oR);return[oL,oR]}
+async function singRender(){const m=singMix();if(!m)return;stat("k-ss","Mezclando…");
+ const bl=await encodeCh(m[0],m[1],44100,192,()=>{});showRes($("k-so"),bl,base(TF.name)+" (cantado).mp3",true);stat("k-ss","Listo · "+fmtB(bl.size));$("k-sm").style.display="flex"}
+$("k-sm").onclick=()=>{singRender().catch(e=>stat("k-ss","No se pudo mezclar.",1))};
+$("k-sgo").onclick=async()=>{if(SING){SING.stop();return}if(!TF||sbusyK)return;
+ let ms;try{ms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}catch(e){stat("k-ss","No tengo permiso para el micrófono. Actívalo en los ajustes de Safari.",1);return}
+ stat("k-ss","Preparando la pista…");$("k-so").innerHTML="";
+ try{TRK=await decodeAt(TF,44100,2)}catch(e){ms.getTracks().forEach(t=>t.stop());stat("k-ss","No se pudo leer la pista.",1);return}
+ const rec=new MediaRecorder(ms),ch=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)ch.push(e.data)};
+ const au=new Audio();au.src=URL.createObjectURL(TF);$("hid").appendChild(au);let tRec=0,tPlay=0;const done=new Promise(r=>{rec.onstop=r});
+ rec.onstart=()=>{tRec=performance.now()};au.onplaying=()=>{if(!tPlay)tPlay=performance.now()};
+ await keepOn();sbusyK=true;rec.start();await new Promise(r=>setTimeout(r,60));
+ try{await au.play()}catch(e){stat("k-ss","No se pudo reproducir la pista.",1)}
+ const b=$("k-sgo");b.textContent="⏹ Parar y guardar";b.classList.remove("pri");stat("k-ss","Cantando… usa auriculares");
+ const fin=async()=>{if(!SING)return;SING=null;try{au.pause()}catch(e){}au.remove();try{if(rec.state!=="inactive")rec.stop()}catch(e){}await done;ms.getTracks().forEach(t=>t.stop());freeOn();sbusyK=false;
+  b.textContent="🎙 Empezar a cantar";b.classList.add("pri");stat("k-ss","Mezclando…");
+  try{const blob=new Blob(ch,{type:rec.mimeType||"audio/mp4"});const d=await decodeAt(new File([blob],"voz",{type:blob.type}),44100,2);VOICE={d:d[0],delta:Math.max(0,tPlay-tRec)};await singRender()}
+  catch(e){stat("k-ss","No se pudo mezclar tu voz ("+String(e&&e.message||e).slice(0,60)+").",1)}};
+ SING={stop:fin};au.onended=fin};
+
 </script>
 </body></html>
