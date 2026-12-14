@@ -38,6 +38,10 @@ input[type=number]{width:90px;min-width:0;text-align:center}
 .res audio{width:100%}
 #hid{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.02;pointer-events:none;overflow:hidden}
 @font-face{font-family:Lora;font-weight:700;font-style:normal;src:url(lora-700.woff2) format("woff2");font-display:block}
+@font-face{font-family:Montserrat;font-weight:700;src:url(montserrat-700.woff2) format("woff2");font-display:block}
+@font-face{font-family:Poppins;font-weight:700;src:url(poppins-700.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Playfair Display";font-weight:700;src:url(playfair-700.woff2) format("woff2");font-display:block}
+input[type=range]{width:150px;accent-color:var(--acc)}
 .seg.sm{margin-bottom:12px}
 #s-cv{display:block;margin:12px auto 0;width:min(100%,240px);aspect-ratio:9/16;background:#000;border-radius:12px;border:1px solid var(--line)}
 .sg{background:var(--card2);border-radius:12px;padding:8px;margin-top:8px}
@@ -75,9 +79,11 @@ input[type=number]{width:90px;min-width:0;text-align:center}
  <div class="seg sm"><button data-s="tr" class="on">Transcribir vídeo</button><button data-s="rec">Grabarme</button></div>
  <div class="cd">
   <div class="row" style="margin-top:0"><label>Idioma</label><select id="s-lang"><option value="spanish">Español</option><option value="english">Inglés</option></select></div>
+  <div class="row"><label>Fuente</label><select id="s-font"><option value="Lora">Lora</option><option value="Montserrat">Montserrat</option><option value="Poppins">Poppins</option><option value="Playfair Display">Playfair Display</option></select></div>
+  <div class="row"><label>Tamaño</label><input type="number" id="s-size" value="96" min="40" max="200" step="4" inputmode="numeric"></div>
   <div class="row"><label>Subtítulos</label><select id="s-dim"><option value="0">Blancos</option><option value="1">Tenues (audio en castellano)</option></select></div>
   <div class="row"><label>1 s extra al final</label><select id="s-end"><option value="0">No</option><option value="1">Sí</option></select></div>
-  <div class="mut" style="margin-top:10px">Vídeo vertical 1080×1920, fondo negro, letra Lora en negrita y el audio original. Se graba en tiempo real: mantén la pantalla encendida.</div>
+  <div class="mut" style="margin-top:10px">Vídeo vertical 1080×1920, fondo negro, letra Lora en negrita y el audio original. Se graba en tiempo real: mantén la pantalla encendida. Si el texto no cabe en el ancho, se reduce solo.</div>
  </div>
  <div class="cd" id="s-tr">
   <div class="mut">Elige un vídeo: se transcribe el audio en tu móvil, puedes corregir el texto y se genera el vídeo con subtítulos.</div>
@@ -90,7 +96,10 @@ input[type=number]{width:90px;min-width:0;text-align:center}
   <button class="btn pri" id="s-rgo" disabled style="display:none">2. Crear vídeo con subtítulos</button>
  </div>
  <div class="cd" id="s-rec" style="display:none">
-  <div class="mut">Habla y los subtítulos salen a la vez. Al parar, se guarda el vídeo. Si el directo falla, puedes rehacerlo con la transcripción del vídeo.</div>
+  <div class="mut">Habla y los subtítulos salen a la vez. Al parar, se guarda el vídeo. Si quieres música, elígela: suena al pulsar el botón y se mezcla con tu voz. Usa auriculares para que la música no entre por el micrófono.</div>
+  <label class="btn">🎵 Elegir canción (opcional)<input type="file" id="s-bm" accept="audio/*" hidden></label>
+  <div class="st" id="s-bmi"></div>
+  <div class="row"><label>Volumen de la música</label><input type="range" id="s-bv" min="0" max="100" value="40"></div>
   <button class="btn pri" id="s-bgo">🎙 Empezar a grabar</button>
   <div class="st" id="s-bst"></div>
  </div>
@@ -218,7 +227,7 @@ $("u-go").onclick=async()=>{const L=UL.filter(x=>!x.err);if(!L.length)return;con
  try{ac.close()}catch(e){}v.remove();if(au)au.remove();freeOn();g.disabled=false};
 
 /* ---------- Subtítulos ---------- */
-const SUBF='"Lora",Georgia,serif';
+const subFam=()=>{const f=$("s-font");return '"'+(f?f.value:"Lora")+'",Georgia,serif'},subSize=()=>Math.max(40,Math.min(200,+($("s-size")||{}).value||96));
 const WRAPC=new Map();
 function wrapText(t,maxc){t=String(t||"").replace(/\s+/g," ").trim();const key=t+"|"+maxc;if(WRAPC.has(key))return WRAPC.get(key);
  const w=t.split(" ").filter(Boolean);if(!w.length)return[];const n=w.length,INF=1e12,best=new Array(n+1).fill(INF),nx=new Array(n+1).fill(n);best[n]=0;
@@ -228,12 +237,13 @@ function wrapText(t,maxc){t=String(t||"").replace(/\s+/g," ").trim();const key=t
 function drawSub(ctx,W,H,text,alpha,dim,maxLines){
  ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);if(!text||alpha<=0)return;
  let lines=wrapText(text,25);if(maxLines&&lines.length>maxLines)lines=lines.slice(-maxLines);
- let size=96;ctx.font="700 "+size+"px "+SUBF;let mw=Math.max(...lines.map(l=>ctx.measureText(l).width));
- const k=Math.min(1,(W-120)/mw,(H-360)/(lines.length*size*1.25));if(k<1){size=Math.max(40,Math.floor(size*k));ctx.font="700 "+size+"px "+SUBF}
+ const FAM=subFam();let size=subSize();ctx.font="700 "+size+"px "+FAM;let mw=Math.max(...lines.map(l=>ctx.measureText(l).width));
+ const k=Math.min(1,(W-120)/mw,(H-360)/(lines.length*size*1.25));if(k<1){size=Math.max(40,Math.floor(size*k));ctx.font="700 "+size+"px "+FAM}
  ctx.textAlign="center";ctx.textBaseline="middle";ctx.globalAlpha=Math.min(1,alpha)*(dim?0.6:1);ctx.fillStyle="#fff";
  const lh=size*1.25,y0=H/2-(lines.length-1)*lh/2;lines.forEach((l,i)=>ctx.fillText(l,W/2,y0+i*lh));ctx.globalAlpha=1}
 const fadeA=(t,s,e)=>Math.max(0,Math.min(1,(t-s)/0.12,(e-t)/0.10));
-async function loadFont(){try{await document.fonts.load('700 96px "Lora"');await document.fonts.ready}catch(e){}}
+async function loadFont(){try{await document.fonts.load('700 96px '+subFam());await document.fonts.ready}catch(e){}}
+$("s-font").onchange=()=>{WRAPC.clear();loadFont()};
 const scv=$("s-cv"),sctx=scv.getContext("2d");drawSub(sctx,1080,1920,"",0);
 document.querySelectorAll(".seg.sm button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".seg.sm button").forEach(x=>x.classList.toggle("on",x===b));$("s-tr").style.display=b.dataset.s==="tr"?"":"none";$("s-rec").style.display=b.dataset.s==="rec"?"":"none"});
 
@@ -297,15 +307,18 @@ $("s-rgo").onclick=async()=>{if(!SF||!SEG.length||sbusy)return;sbusy=true;const 
  try{ac.close()}catch(e){}v.remove();freeOn();sbusy=false;g.disabled=false};
 
 /* grabarme con subtítulos en directo */
-let REC=null;
+let REC=null,BM=null,BMG=null;
+$("s-bm").onchange=e=>{BM=e.target.files[0]||null;$("s-bmi").textContent=BM?"🎵 "+BM.name:""};
+$("s-bv").oninput=()=>{if(BMG)BMG.gain.value=(+$("s-bv").value)/100};
 $("s-bgo").onclick=async()=>{const b=$("s-bgo");
  if(REC){REC.stop();return}
  if(sbusy)return;await loadFont();$("s-r").innerHTML="";
  let ms;try{ms=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){stat("s-bst","No tengo permiso para el micrófono. Actívalo en los ajustes de Safari.",1);return}
  const W=1080,H=1920,dim=$("s-dim").value==="1",extra=$("s-end").value==="1"?1:0,SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  const ac=new AC();try{await ac.resume()}catch(e){}const dest=ac.createMediaStreamDestination();ac.createMediaStreamSource(ms).connect(dest);
+ let au=null;BMG=null;if(BM){au=new Audio();au.src=URL.createObjectURL(BM);$("hid").appendChild(au);try{const ms2=ac.createMediaElementSource(au);BMG=ac.createGain();BMG.gain.value=(+$("s-bv").value)/100;ms2.connect(BMG);BMG.connect(dest);BMG.connect(ac.destination)}catch(e){au=null}}
  const R=startRec(scv,dest.stream.getAudioTracks());const t0=performance.now(),now=()=>(performance.now()-t0)/1000;
- const phr=[],map={};let gen=0,on=true,sr=null,srOk=!!SR;await keepOn();
+ const phr=[],map={};let gen=0,on=true,sr=null,srOk=!!SR;await keepOn();if(au){try{await au.play()}catch(e){}}
  const mk=()=>{if(!SR)return;sr=new SR();sr.lang=$("s-lang").value==="english"?"en-US":"es-ES";sr.continuous=true;sr.interimResults=true;
   sr.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const tx=(e.results[i][0].transcript||"").trim(),k=gen+":"+i;let p=map[k];if(!p){p={s:now(),text:tx};map[k]=p;phr.push(p)}p.text=tx}};
   sr.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){srOk=false;on&&stat("s-bst","El dictado en directo no está disponible: grabo solo el audio. Luego puedes subtitularlo con la transcripción.",1)}};
@@ -314,7 +327,7 @@ $("s-bgo").onclick=async()=>{const b=$("s-bgo");
  let raf=0;const draw=()=>{if(!on)return;const t=now();let txt="",a=0;if(phr.length){const p=phr[phr.length-1];txt=p.text;a=Math.min(1,(t-p.s)/0.12)}
   drawSub(sctx,W,H,txt,a,dim,3);raf=requestAnimationFrame(draw)};draw();
  b.textContent="⏹ Parar y guardar";b.classList.remove("pri");sbusy=true;if(srOk)stat("s-bst","Grabando… habla con normalidad");
- REC={stop:async()=>{if(!on)return;on=false;REC=null;try{sr&&sr.stop()}catch(x){}
+ REC={stop:async()=>{if(!on)return;on=false;REC=null;if(au){au.pause();au.remove()}BMG=null;try{sr&&sr.stop()}catch(x){}
   if(extra){const e0=performance.now();sctx.fillStyle="#000";sctx.fillRect(0,0,W,H);await new Promise(r=>setTimeout(r,extra*1000))}
   cancelAnimationFrame(raf);R.rec.stop();const bl=await R.done;ms.getTracks().forEach(t=>t.stop());try{ac.close()}catch(e){}freeOn();sbusy=false;
   b.textContent="🎙 Empezar a grabar";b.classList.add("pri");stat("s-bst","Listo · "+fmtT(now())+" · "+fmtB(bl.size));
