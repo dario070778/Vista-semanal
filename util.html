@@ -95,7 +95,7 @@ body.gx{padding-bottom:0;overflow:hidden}
 #gxf{display:block;width:100%;height:calc(100vh - 128px);border:0;border-radius:14px;background:#0B0B0C}
 </style></head><body>
 <div id="dot"></div>
-<div class="top"><h1>Útil</h1></div><div class="seg"><button data-v="no">Notas</button><button data-v="re">Recomendaciones</button><button data-v="ga">Gasolineras</button><button data-v="gx">Gastos</button></div>
+<div class="top"><h1>Útil</h1></div><div class="seg"><button data-v="no">Notas</button><button data-v="ga">Gasolineras</button><button data-v="gx">Gastos</button></div>
 <div id="out"></div>
 <div id="sh"><div class="bx" id="shb"></div></div>
 <div id="toast"></div><div id="lb"><img id="lbi" alt=""><button id="lbx">Cerrar</button></div>
@@ -115,6 +115,7 @@ const TIP=["Películas","Series","Restaurantes","Lugares","Actividades"];
 
 /* ---- Datos: no = notas, gr = grupos, re = recomendaciones ---- */
 let S=J(LK)||{};fixS();
+if(S.re.length){S.re=[];try{localStorage.setItem(LK,JSON.stringify(S));localStorage.setItem(LK+"-at",String(Date.now()));localStorage.setItem(LK+"-dirty","1")}catch(e){}}
 function fixS(){if(!Array.isArray(S.no))S.no=[];if(!Array.isArray(S.gr))S.gr=[];if(!Array.isArray(S.re))S.re=[];if(!Array.isArray(S.gh))S.gh=[]}
 const UK=LK+"-at",DK=LK+"-dirty",lat=()=>+localStorage.getItem(UK)||0;
 function save(){localStorage.setItem(LK,JSON.stringify(S));localStorage.setItem(UK,String(Date.now()));localStorage.setItem(DK,"1");queue()}
