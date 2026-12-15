@@ -53,9 +53,26 @@ input[type=range]{width:150px;accent-color:var(--acc)}
 .sg input[type=number]{width:78px}
 .sg textarea{width:100%;margin-top:6px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;font:600 15px -apple-system,system-ui,sans-serif;resize:vertical}
 .sg button{border:0;background:var(--card);color:var(--ink);width:34px;height:34px;border-radius:10px;font:800 16px -apple-system,system-ui,sans-serif;margin-left:auto}
+details.gd{background:var(--card);border-radius:16px;padding:0 14px;margin:0 0 12px}
+details.gd summary{font:800 14px -apple-system,system-ui,sans-serif;padding:13px 0;cursor:pointer;list-style:none}
+details.gd summary::-webkit-details-marker{display:none}
+details.gd h3{font:800 13.5px -apple-system,system-ui,sans-serif;margin:12px 0 2px;color:var(--acc)}
+details.gd p{margin:0;font-size:13px;line-height:1.45;font-weight:500}
+details.gd .ft{padding-bottom:14px}
 </style></head><body>
 <a class="btn" id="bk" href="dario.html" style="margin:0 0 8px">‹ Volver a Darío</a>
 <h1>Edición</h1>
+<details class="gd"><summary>ℹ️ Cómo funciona cada pestaña</summary><div class="ft">
+<h3>Vídeo a MP3</h3><p>Eliges un vídeo (o audio) y se guarda solo el sonido como MP3.</p>
+<h3>Fotos y vídeos</h3><p>Juntas fotos y vídeos en uno solo, en el orden que quieras. Puedes poner música. Dura lo que duren los clips y hay que mantener la pantalla encendida.</p>
+<h3>Subtítulos · Transcribir vídeo</h3><p>1) Eliges un vídeo. 2) «Transcribir» escribe lo que dice. 3) Corriges el texto y los tiempos. 4) «Crear vídeo con subtítulos».</p>
+<h3>Subtítulos · Grabarme</h3><p>Pulsas grabar y hablas: los subtítulos salen a la vez. Si eliges música, suena y se mezcla con tu voz (usa auriculares).</p>
+<h3>Karaoke · Quitar la voz</h3><p>Eliges una canción y se guarda un MP3 sin voz (o solo la voz). «Calidad (IA)» es mejor pero más lento; «Rápido» es menos preciso.</p>
+<h3>Karaoke · Cantar sobre una pista</h3><p>Eliges una pista (o usas la que acabas de crear), cantas y al parar se guarda un MP3 con tu voz y la pista. Si tu voz suena tarde, sube la sincronía y pulsa «Volver a mezclar».</p>
+<h3>Vídeo con la letra</h3><p>Tras cantar, pulsa «🎬 Vídeo con la letra»: se escribe lo que cantaste, lo corriges y se crea el vídeo con la letra y el MP3 mezclado.</p>
+<h3>Un ejemplo completo</h3><p>Canción → Karaoke (quitar la voz) → Cantar → Vídeo con la letra.</p>
+<h3>Consejos</h3><p>• Usa auriculares al cantar o grabar.<br>• Mantén la pantalla encendida mientras graba.<br>• Si Safari se cierra, abre Edición a pantalla completa (botón ⛶ en Karaoke o en Subtítulos).<br>• La primera vez que transcribes o quitas la voz con IA se descarga un modelo: necesita conexión.</p>
+</div></details>
 <div class="seg"><button data-p="mp3" class="on">Vídeo a MP3</button><button data-p="mon">Fotos y vídeos</button><button data-p="sub">Subtítulos</button><button data-p="kar">Karaoke</button></div>
 
 <section class="pn on" id="p-mp3"><div class="cd">
