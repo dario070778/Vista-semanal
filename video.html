@@ -98,6 +98,7 @@ input[type=range]{width:150px;accent-color:var(--acc)}
   <div class="row"><label>Modelo</label><select id="s-mod"><option value="Xenova/whisper-base">Mejor (≈80 MB)</option><option value="Xenova/whisper-tiny">Rápido (≈40 MB)</option></select></div>
   <button class="btn" id="s-tgo" disabled>1. Transcribir</button>
   <div class="pb" id="s-pb"><i></i></div><div class="st" id="s-st"></div>
+  <a class="btn" id="s-full" href="video.html?full=1" target="_top" style="display:none">⛶ Abrir Edición a pantalla completa</a>
   <div id="s-lst"></div>
   <button class="btn pri" id="s-rgo" disabled style="display:none">2. Crear vídeo con subtítulos</button>
  </div>
@@ -288,15 +289,20 @@ document.querySelectorAll(".seg.sm button").forEach(b=>b.onclick=()=>{document.q
 
 /* transcribir */
 let SF=null,SEG=[],sbusy=false,SPEC=null;
-const WORKER_SRC=`import { pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
+const WORKER_SRC=`import { pipeline, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1";
 let asr=null,cur=null;
 self.onmessage=async e=>{const m=e.data;try{
- if(!asr||cur!==m.model){asr=await pipeline("automatic-speech-recognition",m.model,{progress_callback:p=>self.postMessage({t:"prog",p})});cur=m.model}
+ const key=m.model+"|"+m.kind;
+ if(!asr||cur!==key){asr=null;
+  if(m.kind==="wasm"){try{env.backends.onnx.wasm.numThreads=1}catch(x){}}
+  const o=m.kind==="gpu"?{device:"webgpu",dtype:{encoder_model:"fp32",decoder_model_merged:"q4"}}:{device:"wasm",dtype:"q8"};
+  asr=await pipeline("automatic-speech-recognition",m.model,{...o,progress_callback:p=>self.postMessage({t:"prog",p})});cur=key}
  self.postMessage({t:"run"});
  const o=await asr(m.audio,{language:m.lang,task:"transcribe",return_timestamps:true,chunk_length_s:30,stride_length_s:5});
  self.postMessage({t:"done",chunks:o.chunks||[{text:o.text,timestamp:[0,null]}]});
 }catch(err){self.postMessage({t:"err",msg:String(err&&err.message||err)})}}`;
 let WK=null;
+function killWorker(){try{WK&&WK.terminate()}catch(e){}WK=null}
 function getWorker(){if(!WK)WK=new Worker(URL.createObjectURL(new Blob([WORKER_SRC],{type:"text/javascript"})),{type:"module"});return WK}
 async function audio16k(blob){const ab=await blob.arrayBuffer();const ac=new AC();
  const buf=await new Promise((res,rej)=>{const p=ac.decodeAudioData(ab,res,rej);if(p&&p.catch)p.catch(rej)});try{ac.close()}catch(e){}
@@ -312,18 +318,31 @@ function drawSeg(){const box=$("s-lst");box.innerHTML="";
   n.oninput=()=>{g.s=Math.max(0,+n.value||0)};t.oninput=()=>{g.text=t.value};
   d.querySelector("button").onclick=()=>{SEG.splice(i,1);drawSeg()};box.appendChild(d)});
  $("s-rgo").style.display=SEG.length?"flex":"none";$("s-rgo").disabled=!SEG.length}
-$("s-tgo").onclick=async()=>{if(!SF||sbusy)return;sbusy=true;$("s-tgo").disabled=true;$("s-lst").innerHTML="";$("s-rgo").style.display="none";$("s-r").innerHTML="";
- let tm=0;try{stat("s-st","Leyendo el audio…");setP("s",0.02);const a=SPEC?{data:SPEC}:await audio16k(SF);
-  const w=getWorker();await keepOn();
-  const res=await new Promise((res,rej)=>{let t0=0;w.onerror=ev=>rej(new Error(ev.message||"worker"));
-   w.onmessage=e=>{const m=e.data;if(m.t==="prog"){const p=m.p||{};if(p.status==="progress"&&typeof p.progress==="number"){setP("s",p.progress/100);stat("s-st","Descargando el modelo… "+Math.round(p.progress)+"% (solo la primera vez)")}else if(p.status==="ready"){stat("s-st","Modelo listo")}}
-    else if(m.t==="run"){t0=Date.now();setP("s",0.02);stat("s-st","Transcribiendo… puede tardar tanto como dura el audio");tm=setInterval(()=>{stat("s-st","Transcribiendo… "+Math.round((Date.now()-t0)/1000)+" s")},1000)}
+const TS="s-ai-st",TOK="s-ai-ok";
+const tMark=o=>{try{o?localStorage.setItem(TS,JSON.stringify(o)):localStorage.removeItem(TS)}catch(e){}};
+const tPrev=()=>{try{return JSON.parse(localStorage.getItem(TS)||"null")}catch(e){return null}};
+const TSTG={audio:"preparar el audio",modelo:"descargar el modelo",carga:"cargar el modelo",run:"transcribir"};
+async function transRun(kind,a){const mk=st=>tMark({run:1,kind,stage:st,t:Date.now()});let tm=0;
+ try{const w=getWorker();mk("modelo");
+  return await new Promise((res,rej)=>{let t0=0;w.onerror=ev=>rej(new Error(ev.message||"worker"));
+   w.onmessage=e=>{const m=e.data;if(m.t==="prog"){const p=m.p||{};if(p.status==="progress"&&typeof p.progress==="number"){setP("s",p.progress/100);stat("s-st",(kind==="wasm"?"Modo seguro · ":"")+"Descargando el modelo… "+Math.round(p.progress)+"% (solo la primera vez)")}else if(p.status==="ready"){mk("carga");stat("s-st","Modelo listo")}}
+    else if(m.t==="run"){mk("run");t0=Date.now();setP("s",0.02);stat("s-st","Transcribiendo… puede tardar tanto como dura el audio");tm=setInterval(()=>{stat("s-st",(kind==="wasm"?"Modo seguro · ":"")+"Transcribiendo… "+Math.round((Date.now()-t0)/1000)+" s")},1000)}
     else if(m.t==="done")res(m.chunks);else if(m.t==="err")rej(new Error(m.msg))};
-   w.postMessage({model:$("s-mod").value,lang:$("s-lang").value,audio:a.data})});
-  clearInterval(tm);hideP("s");
+   w.postMessage({model:$("s-mod").value,lang:$("s-lang").value,audio:a,kind})})}
+ finally{clearInterval(tm)}}
+$("s-tgo").onclick=async()=>{if(!SF||sbusy)return;sbusy=true;$("s-tgo").disabled=true;$("s-lst").innerHTML="";$("s-rgo").style.display="none";$("s-r").innerHTML="";$("s-full").style.display="none";
+ try{const pv=tPrev();let kind="gpu";try{kind=localStorage.getItem(TOK)||"gpu"}catch(e){}
+  if(pv&&pv.run){if(pv.kind==="wasm"){$("s-full").style.display="flex";stat("s-st","La vez anterior Safari cerró la página incluso en modo seguro ("+(TSTG[pv.stage]||"procesar")+"). Ábrela a pantalla completa para que el iPhone dedique toda la memoria. Reintento ahora en modo seguro.")}
+   else stat("s-st","La vez anterior Safari cerró la página al "+(TSTG[pv.stage]||"procesar")+". Pruebo en modo seguro: es más lento pero gasta menos memoria.");
+   kind="wasm";try{localStorage.setItem(TOK,"wasm")}catch(e){}tMark(null);await wait(4500)}
+  stat("s-st","Leyendo el audio…");setP("s",0.02);tMark({run:1,kind,stage:"audio",t:Date.now()});
+  const a=SPEC?{data:SPEC}:await audio16k(SF);await keepOn();let res;
+  try{res=await transRun(kind,a.data);tMark(null);try{localStorage.setItem(TOK,kind)}catch(e){}}
+  catch(e){killWorker();if(kind==="gpu"){tMark(null);try{localStorage.setItem(TOK,"wasm")}catch(_){}stat("s-st","La GPU no pudo con esto. Pruebo en modo seguro (más lento)…");await wait(2500);res=await transRun("wasm",a.data);tMark(null)}else{tMark(null);throw e}}
+  hideP("s");
   SEG=res.map(c=>({s:Math.max(0,(c.timestamp&&c.timestamp[0])||0),text:String(c.text||"").trim()})).filter(c=>c.text);
   stat("s-st",SEG.length?"Listo: "+SEG.length+" frases. Corrige lo que haga falta y crea el vídeo.":"No se ha detectado voz en este audio.",!SEG.length);drawSeg()}
- catch(e){clearInterval(tm);hideP("s");stat("s-st","No se pudo transcribir ("+String(e&&e.message||e).slice(0,80)+"). Comprueba la conexión (la primera vez descarga el modelo) o prueba el modelo rápido.",1)}
+ catch(e){tMark(null);hideP("s");stat("s-st","No se pudo transcribir ("+String(e&&e.message||e).slice(0,80)+"). Comprueba la conexión (la primera vez descarga el modelo).",1)}
  freeOn();sbusy=false;$("s-tgo").disabled=!SF};
 function normPhr(arr,dur){const P=arr.filter(x=>x.text.trim()).map(x=>({s:x.s,text:x.text.trim()})).sort((a,b)=>a.s-b.s);
  for(let i=0;i<P.length;i++){if(i&&P[i].s<P[i-1].s+1.5)P[i].s=P[i-1].s+1.5}
