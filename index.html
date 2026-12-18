@@ -724,7 +724,12 @@ function cdRender(){
  const rows=cdVisible(new Date());
  cdListEl.innerHTML=rows.length?rows.map(({c,i})=>'<div class="cdCard'+(i.past?" past":"")+(cdLight(c.color)?" light":"")+'" data-id="'+esc(c.id)+'" style="background:'+cdColOk(c.color)+(cdTxOk(c.textColor)?';color:'+c.textColor:'')+'"><div class="cdIc">'+esc(c.icon||"📅")+'</div><div class="cdMid"><div class="cdTitle">'+esc(c.title)+'</div><div class="cdDate">'+esc(i.dl)+'</div></div><div class="cdNum"><b>'+esc(i.big)+'</b>'+(i.unit?'<span>'+esc(i.unit)+'</span>':'')+'</div></div>').join(""):'<div class="cdEmpty">No hay cuentas regresivas.<br>Pulsa «Nuevo evento».</div>';
 }
-function cdRefresh(){cdRender()}
+function cdPurge(now){
+ const hoy=isoDate(now),finDia=now.getHours()===23&&now.getMinutes()>=59;
+ const l=cdList(),k=l.filter(c=>!c||!c.date||cdYearly(c)||c.date>hoy||(c.date===hoy&&!finDia));
+ if(k.length!==l.length){state.countdowns=k;saveState()}
+}
+function cdRefresh(){cdPurge(new Date());cdRender()}
 function cdToast(m){const t=document.createElement("div");t.className="cdToast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
 document.getElementById("cdBtn").onclick=()=>{cdScr.classList.add("show");cdRender()};
 document.getElementById("cdBack").onclick=()=>cdScr.classList.remove("show");
