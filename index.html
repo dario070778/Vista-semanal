@@ -126,6 +126,15 @@ input[type=color]{width:54px;height:38px;border:1px solid var(--ui-border);borde
 .cdNum span{font-size:13px}
 .cdEmpty{text-align:center;color:#777;margin-top:40px;font-size:16px}
 .cdAdd{flex:none;font:inherit;font-size:15px;font-weight:700;color:#fff;background:#365a9a;border:0;border-radius:18px;padding:8px 14px;white-space:nowrap}
+.pdWrap{background:#fff;border:1px solid #d6d6db;border-radius:18px;margin-bottom:10px;overflow:hidden}
+.pdWrap.late{border:3px solid #d4001a}
+.pdRow{display:flex;align-items:stretch;min-height:68px;cursor:pointer}
+.pdWrap .cdNum{width:92px;background:#eef1f7;color:#111}
+.pdWrap.late .cdNum{background:#d4001a;color:#fff}
+.pdTag{align-self:flex-start;margin-top:4px;background:#d4001a;color:#fff;font-size:11px;font-weight:800;letter-spacing:.5px;padding:2px 9px;border-radius:10px}
+.pdRec{display:block;width:100%;border:0;border-top:1px solid #e6e6ea;background:#f7f8fa;font:inherit;font-size:15px;font-weight:700;color:#1b8a3a;padding:10px}
+.pdRec.arm{background:#1b8a3a;color:#fff}
+.pdBtn{font:inherit;font-size:15px;font-weight:700;border:0;background:transparent;color:#365a9a;border-radius:19px;height:38px;padding:0 12px;white-space:nowrap}
 .cdF input[type=text],.cdF input[type=date],.cdF input[type=time]{width:100%;font:inherit;font-size:16px;padding:9px;border:1px solid var(--ui-border);border-radius:8px;background:#fff;min-height:40px}
 .cdF .cdLbl{display:block;font-size:13px;color:#666;margin:12px 0 5px}
 .cdIcRow{display:flex;gap:8px;align-items:flex-start}
@@ -376,7 +385,7 @@ const eventRuleUI=makeRuleUI();repeatBox.parentNode.insertBefore(eventRuleUI.el,
 eventRuleUI.onchange(()=>{if(eventEdit.mode==="edit"){const ev=state.events.find(x=>x.id===eventEdit.eventId);if(ev?.repeat&&ev.repeat!=="none")setEventScope("series")}});
 
 function snap(){undoStack=[{state:JSON.stringify(state),words:JSON.stringify(words)}];undoBtn.disabled=false}
-function undo(){if(!undoStack.length)return;const s=undoStack.pop();const keepCd=state.countdowns,keepTg=state.cdTags;state=JSON.parse(s.state);if(keepCd)state.countdowns=keepCd;if(keepTg)state.cdTags=keepTg;words=JSON.parse(s.words);saveState();saveWords();undoBtn.disabled=true;render()}
+function undo(){if(!undoStack.length)return;const s=undoStack.pop();const keepCd=state.countdowns,keepTg=state.cdTags,keepPd=state.pedidos;state=JSON.parse(s.state);if(keepPd)state.pedidos=keepPd;if(keepCd)state.countdowns=keepCd;if(keepTg)state.cdTags=keepTg;words=JSON.parse(s.words);saveState();saveWords();undoBtn.disabled=true;render()}
 function cellKey(date,h){return `${date}-${pad(h)}`}
 function slotEnd(date,h){const d=parseISO(date);d.setHours(h+1,0,0,0);return d}
 function effectiveDate(displayDate,h){if(inNav(displayDate))return displayDate;return slotEnd(displayDate,h)<=new Date()?addDays(displayDate,7):displayDate}
@@ -711,7 +720,7 @@ function cdLight(x){const m=/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(x
 const cdTxOk=x=>/^#[0-9a-f]{6}$/i.test(x||"");
 const cdColOk=x=>/^#[0-9a-f]{6}$/i.test(x||"")?x:"#7655a0";
 const cdScr=document.createElement("div");cdScr.className="cdScreen";cdScr.id="cdScreen";
-cdScr.innerHTML='<div class="cdTop"><button id="cdBack" class="cdBack" type="button">‹ Volver</button><div class="cdPill"><button id="cdIcsBtn" class="cdIconBtn" type="button" aria-label="Añadir al calendario">📆</button><button id="cdShare" class="cdIconBtn" type="button" aria-label="Compartir">📤</button></div></div><h1 class="cdH1">Cuentas Regresivas</h1><div class="cdBar"><div class="cdChips" id="cdChips"></div><button id="cdAdd" class="cdAdd" type="button">＋ Nuevo evento</button></div><div class="cdList" id="cdListEl"></div>';
+cdScr.innerHTML='<div class="cdTop"><button id="cdBack" class="cdBack" type="button">‹ Volver</button><div class="cdPill"><button id="pdOpen" class="pdBtn" type="button">📦 Pedidos</button><button id="cdIcsBtn" class="cdIconBtn" type="button" aria-label="Añadir al calendario">📆</button><button id="cdShare" class="cdIconBtn" type="button" aria-label="Compartir">📤</button></div></div><h1 class="cdH1">Cuentas Regresivas</h1><div class="cdBar"><div class="cdChips" id="cdChips"></div><button id="cdAdd" class="cdAdd" type="button">＋ Nuevo evento</button></div><div class="cdList" id="cdListEl"></div>';
 document.body.appendChild(cdScr);
 const cdListEl=document.getElementById("cdListEl"),cdChipsEl=document.getElementById("cdChips");
 function cdRenderChips(){
@@ -729,7 +738,7 @@ function cdPurge(now){
  const l=cdList(),k=l.filter(c=>!c||!c.date||cdYearly(c)||c.date>hoy||(c.date===hoy&&!finDia));
  if(k.length!==l.length){state.countdowns=k;saveState()}
 }
-function cdRefresh(){cdPurge(new Date());cdRender()}
+function cdRefresh(){cdPurge(new Date());cdRender();pdRender()}
 function cdToast(m){const t=document.createElement("div");t.className="cdToast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
 document.getElementById("cdBtn").onclick=()=>{cdScr.classList.add("show");cdRender()};
 document.getElementById("cdBack").onclick=()=>cdScr.classList.remove("show");
@@ -792,6 +801,67 @@ $cd("cdSave").onclick=()=>{
 $cd("cdDel").onclick=()=>{
  if(!cdEd.delArm){cdEd.delArm=true;cdDrawForm();setTimeout(()=>{if(cdEd.delArm){cdEd.delArm=false;cdDrawForm()}},3000);return}
  state.countdowns=cdList().filter(x=>x.id!==cdEd.id);saveState();cdModal.classList.remove("show");cdRender();
+};
+
+// ===== Pedidos =====
+function pdList(){if(!Array.isArray(state.pedidos))state.pedidos=[];return state.pedidos}
+function pdInfo(p,now){
+ const at=new Date(p.date+"T00:00:00"),n=cdDayDiff(now,at);
+ const dl=(p.store?p.store+" · ":"")+`${CD_DOW[at.getDay()]}, ${at.getDate()} ${CD_MON[at.getMonth()]} ${at.getFullYear()}`;
+ if(n<0)return{n,late:true,dl,big:String(-n),unit:-n===1?"día de retraso":"días de retraso"};
+ if(n===0)return{n,late:false,dl,big:"Hoy",unit:""};
+ return{n,late:false,dl,big:String(n),unit:n===1?"día":"días"};
+}
+const pdScr=document.createElement("div");pdScr.className="cdScreen";pdScr.id="pdScreen";
+pdScr.innerHTML='<div class="cdTop"><button id="pdBack" class="cdBack" type="button">‹ Volver</button></div><h1 class="cdH1">Pedidos</h1><div class="cdBar"><div class="cdChips"></div><button id="pdAdd" class="cdAdd" type="button">＋ Nuevo pedido</button></div><div class="cdList" id="pdListEl"></div>';
+document.body.appendChild(pdScr);
+const pdListEl=document.getElementById("pdListEl");
+let pdArm=null;
+function pdRender(){
+ if(!pdScr.classList.contains("show"))return;
+ const now=new Date();
+ const rows=pdList().filter(p=>p&&p.date).map(p=>({p,i:pdInfo(p,now)})).sort((a,b)=>(b.i.late-a.i.late)||(a.i.n-b.i.n));
+ pdListEl.innerHTML=rows.length?rows.map(({p,i})=>'<div class="pdWrap'+(i.late?" late":"")+'"><div class="pdRow" data-id="'+esc(p.id)+'"><div class="cdIc">📦</div><div class="cdMid"><div class="cdTitle">'+esc(p.title)+'</div><div class="cdDate">'+esc(i.dl)+'</div>'+(i.late?'<div class="pdTag">RETRASADO</div>':'')+'</div><div class="cdNum"><b>'+esc(i.big)+'</b>'+(i.unit?'<span>'+esc(i.unit)+'</span>':'')+'</div></div><button class="pdRec'+(pdArm===p.id?" arm":"")+'" data-r="'+esc(p.id)+'" type="button">'+(pdArm===p.id?"¿Confirmar recibido?":"✓ Recibido")+'</button></div>').join(""):'<div class="cdEmpty">No hay pedidos pendientes.<br>Pulsa «Nuevo pedido».</div>';
+}
+document.getElementById("pdOpen").onclick=()=>{pdScr.classList.add("show");pdRender()};
+document.getElementById("pdBack").onclick=()=>{pdArm=null;pdScr.classList.remove("show")};
+pdListEl.addEventListener("click",e=>{
+ const r=e.target.closest("[data-r]");
+ if(r){const id=r.dataset.r;
+  if(pdArm!==id){pdArm=id;pdRender();setTimeout(()=>{if(pdArm===id){pdArm=null;pdRender()}},3000);return}
+  pdArm=null;state.pedidos=pdList().filter(x=>x.id!==id);saveState();pdRender();return}
+ const el=e.target.closest(".pdRow");if(!el)return;
+ const p=pdList().find(x=>x.id===el.dataset.id);if(p)pdOpenForm(p);
+});
+document.getElementById("pdAdd").onclick=()=>pdOpenForm(null);
+const pdModal=document.createElement("div");pdModal.className="modal";pdModal.id="pdModal";
+pdModal.innerHTML='<div class="sheet cdF"><h2 id="pdFTitle">Nuevo pedido</h2><label class="cdLbl">Pedido</label><input id="pdName" type="text" placeholder="¿Qué has pedido?" maxlength="80" autocomplete="off"><label class="cdLbl">Tienda</label><input id="pdStore" type="text" placeholder="Tienda" maxlength="60" autocomplete="off"><label class="cdLbl">Fecha prevista de llegada</label><input id="pdDate" type="date"><div class="cdErr" id="pdErr"></div><div class="actions"><button id="pdSave" type="button">Guardar</button><button id="pdDel" class="danger" type="button">Eliminar</button><button id="pdClose" type="button">Cerrar</button></div></div>';
+document.body.appendChild(pdModal);
+let pdEd={id:null,delArm:false};
+function pdOpenForm(p){
+ pdEd={id:p?p.id:null,delArm:false};
+ document.getElementById("pdFTitle").textContent=p?"Editar pedido":"Nuevo pedido";
+ document.getElementById("pdName").value=p?p.title:"";document.getElementById("pdName").style.borderColor="";
+ document.getElementById("pdStore").value=p?(p.store||""):"";
+ document.getElementById("pdDate").value=p?p.date:isoDate(new Date());
+ document.getElementById("pdErr").textContent="";
+ document.getElementById("pdDel").style.display=p?"":"none";document.getElementById("pdDel").textContent="Eliminar";
+ pdModal.classList.add("show");
+}
+pdModal.addEventListener("click",e=>{if(e.target===pdModal)pdModal.classList.remove("show")});
+document.getElementById("pdClose").onclick=()=>pdModal.classList.remove("show");
+document.getElementById("pdSave").onclick=()=>{
+ const title=document.getElementById("pdName").value.trim(),store=document.getElementById("pdStore").value.trim(),date=document.getElementById("pdDate").value;
+ if(!title){document.getElementById("pdErr").textContent="Escribe qué has pedido.";document.getElementById("pdName").style.borderColor="#b80016";document.getElementById("pdName").focus();return}
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){document.getElementById("pdErr").textContent="Elige una fecha.";return}
+ const o={id:pdEd.id||uid(),title,store,date},L=pdList(),k=L.findIndex(x=>x.id===o.id);
+ if(k>=0)L[k]=o;else L.push(o);
+ saveState();pdModal.classList.remove("show");pdRender();
+};
+document.getElementById("pdDel").onclick=()=>{
+ const b=document.getElementById("pdDel");
+ if(!pdEd.delArm){pdEd.delArm=true;b.textContent="¿Seguro?";setTimeout(()=>{if(pdEd.delArm){pdEd.delArm=false;b.textContent="Eliminar"}},3000);return}
+ state.pedidos=pdList().filter(x=>x.id!==pdEd.id);saveState();pdModal.classList.remove("show");pdRender();
 };
 
 // Etiquetas
