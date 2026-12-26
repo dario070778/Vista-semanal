@@ -126,14 +126,19 @@ input[type=color]{width:54px;height:38px;border:1px solid var(--ui-border);borde
 .cdNum span{font-size:13px}
 .cdEmpty{text-align:center;color:#777;margin-top:40px;font-size:16px}
 .cdAdd{flex:none;font:inherit;font-size:15px;font-weight:700;color:#fff;background:#365a9a;border:0;border-radius:18px;padding:8px 14px;white-space:nowrap}
-.pdWrap{background:#fff;border:1px solid #d6d6db;border-radius:18px;margin-bottom:10px;overflow:hidden}
+.pdWrap{--c:#365a9a;background:#fff;border:2px solid var(--c);border-radius:18px;margin-bottom:10px;overflow:hidden}
+.pdWrap.t-devolucion{--c:#e07b00}
+.pdWrap.t-reembolso{--c:#1b8a3a}
 .pdWrap.late{border:3px solid #d4001a}
 .pdRow{display:flex;align-items:stretch;min-height:68px;cursor:pointer}
-.pdWrap .cdNum{width:92px;background:#eef1f7;color:#111}
+.pdWrap .cdNum{width:92px;background:var(--c);color:#fff}
 .pdWrap.late .cdNum{background:#d4001a;color:#fff}
 .pdTag{align-self:flex-start;margin-top:4px;background:#d4001a;color:#fff;font-size:11px;font-weight:800;letter-spacing:.5px;padding:2px 9px;border-radius:10px}
-.pdRec{display:block;width:100%;border:0;border-top:1px solid #e6e6ea;background:#f7f8fa;font:inherit;font-size:15px;font-weight:700;color:#1b8a3a;padding:10px}
-.pdRec.arm{background:#1b8a3a;color:#fff}
+.pdRec{display:block;width:100%;border:0;border-top:1px solid #e6e6ea;background:#f7f8fa;font:inherit;font-size:14px;font-weight:600;color:#666;padding:8px}
+.pdRec.arm{background:var(--c);color:#fff}
+.cdChip.t-pedido.on{background:#365a9a;color:#fff;border-color:#365a9a}
+.cdChip.t-devolucion.on{background:#e07b00;color:#fff;border-color:#e07b00}
+.cdChip.t-reembolso.on{background:#1b8a3a;color:#fff;border-color:#1b8a3a}
 .pdBtn{font:inherit;font-size:15px;font-weight:700;border:0;background:transparent;color:#365a9a;border-radius:19px;height:38px;padding:0 12px;white-space:nowrap}
 .cdF input[type=text],.cdF input[type=date],.cdF input[type=time]{width:100%;font:inherit;font-size:16px;padding:9px;border:1px solid var(--ui-border);border-radius:8px;background:#fff;min-height:40px}
 .cdF .cdLbl{display:block;font-size:13px;color:#666;margin:12px 0 5px}
@@ -803,28 +808,38 @@ $cd("cdDel").onclick=()=>{
  state.countdowns=cdList().filter(x=>x.id!==cdEd.id);saveState();cdModal.classList.remove("show");cdRender();
 };
 
-// ===== Pedidos =====
+// ===== Pedidos / Devoluciones / Reembolsos =====
+const PD_T={pedido:{n:"Pedidos",ic:"📦",nuevo:"pedido"},devolucion:{n:"Devoluciones",ic:"↩️",nuevo:"devolución"},reembolso:{n:"Reembolsos",ic:"💶",nuevo:"reembolso"}};
+let pdTab="pedido";
 function pdList(){if(!Array.isArray(state.pedidos))state.pedidos=[];return state.pedidos}
+const pdTipo=p=>PD_T[p.tipo]?p.tipo:"pedido";
+const pdEur=v=>(typeof v==="number"&&isFinite(v))?v.toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €":"";
 function pdInfo(p,now){
- const at=new Date(p.date+"T00:00:00"),n=cdDayDiff(now,at);
- const dl=(p.store?p.store+" · ":"")+`${CD_DOW[at.getDay()]}, ${at.getDate()} ${CD_MON[at.getMonth()]} ${at.getFullYear()}`;
+ const at=new Date(p.date+"T00:00:00"),n=cdDayDiff(now,at),t=pdTipo(p);
+ const f=`${CD_DOW[at.getDay()]}, ${at.getDate()} ${CD_MON[at.getMonth()]} ${at.getFullYear()}`;
+ const extra=[p.store,pdEur(p.importe)].filter(Boolean);
+ if(t==="reembolso"&&p.sinFecha){const d=Math.max(0,-n);return{n,up:true,late:false,dl:[...extra,"desde "+f].join(" · "),big:String(d),unit:d===1?"día esperando":"días esperando"}}
+ const dl=[...extra,f].join(" · ");
  if(n<0)return{n,late:true,dl,big:String(-n),unit:-n===1?"día de retraso":"días de retraso"};
  if(n===0)return{n,late:false,dl,big:"Hoy",unit:""};
  return{n,late:false,dl,big:String(n),unit:n===1?"día":"días"};
 }
 const pdScr=document.createElement("div");pdScr.className="cdScreen";pdScr.id="pdScreen";
-pdScr.innerHTML='<div class="cdTop"><button id="pdBack" class="cdBack" type="button">‹ Volver</button></div><h1 class="cdH1">Pedidos</h1><div class="cdBar"><div class="cdChips"></div><button id="pdAdd" class="cdAdd" type="button">＋ Nuevo pedido</button></div><div class="cdList" id="pdListEl"></div>';
+pdScr.innerHTML='<div class="cdTop"><button id="pdBack" class="cdBack" type="button">‹ Volver</button></div><h1 class="cdH1">Pedidos</h1><div class="cdBar"><div class="cdChips" id="pdTabs"></div><button id="pdAdd" class="cdAdd" type="button">＋ Nuevo</button></div><div class="cdList" id="pdListEl"></div>';
 document.body.appendChild(pdScr);
-const pdListEl=document.getElementById("pdListEl");
+const pdListEl=document.getElementById("pdListEl"),pdTabsEl=document.getElementById("pdTabs");
 let pdArm=null;
 function pdRender(){
  if(!pdScr.classList.contains("show"))return;
+ pdTabsEl.innerHTML=Object.keys(PD_T).map(k=>'<button class="cdChip t-'+k+(pdTab===k?" on":"")+'" data-tab="'+k+'" type="button">'+PD_T[k].n+'</button>').join("");
  const now=new Date();
- const rows=pdList().filter(p=>p&&p.date).map(p=>({p,i:pdInfo(p,now)})).sort((a,b)=>(b.i.late-a.i.late)||(a.i.n-b.i.n));
- pdListEl.innerHTML=rows.length?rows.map(({p,i})=>'<div class="pdWrap'+(i.late?" late":"")+'"><div class="pdRow" data-id="'+esc(p.id)+'"><div class="cdIc">📦</div><div class="cdMid"><div class="cdTitle">'+esc(p.title)+'</div><div class="cdDate">'+esc(i.dl)+'</div>'+(i.late?'<div class="pdTag">RETRASADO</div>':'')+'</div><div class="cdNum"><b>'+esc(i.big)+'</b>'+(i.unit?'<span>'+esc(i.unit)+'</span>':'')+'</div></div><button class="pdRec'+(pdArm===p.id?" arm":"")+'" data-r="'+esc(p.id)+'" type="button">'+(pdArm===p.id?"¿Confirmar recibido?":"✓ Recibido")+'</button></div>').join(""):'<div class="cdEmpty">No hay pedidos pendientes.<br>Pulsa «Nuevo pedido».</div>';
+ const g=i=>i.late?0:i.up?2:1;
+ const rows=pdList().filter(p=>p&&p.date&&pdTipo(p)===pdTab).map(p=>({p,i:pdInfo(p,now)})).sort((a,b)=>(g(a.i)-g(b.i))||(a.i.up?a.i.n-b.i.n:a.i.n-b.i.n));
+ pdListEl.innerHTML=rows.length?rows.map(({p,i})=>'<div class="pdWrap t-'+pdTipo(p)+(i.late?" late":"")+'"><div class="pdRow" data-id="'+esc(p.id)+'"><div class="cdIc">'+PD_T[pdTipo(p)].ic+'</div><div class="cdMid"><div class="cdTitle">'+esc(p.title)+'</div><div class="cdDate">'+esc(i.dl)+'</div>'+(i.late?'<div class="pdTag">RETRASADO</div>':'')+'</div><div class="cdNum"><b>'+esc(i.big)+'</b>'+(i.unit?'<span>'+esc(i.unit)+'</span>':'')+'</div></div><button class="pdRec'+(pdArm===p.id?" arm":"")+'" data-r="'+esc(p.id)+'" type="button">'+(pdArm===p.id?"¿Seguro?":"Terminado")+'</button></div>').join(""):'<div class="cdEmpty">No hay '+PD_T[pdTab].n.toLowerCase()+' pendientes.<br>Pulsa «Nuevo».</div>';
 }
 document.getElementById("pdOpen").onclick=()=>{pdScr.classList.add("show");pdRender()};
 document.getElementById("pdBack").onclick=()=>{pdArm=null;pdScr.classList.remove("show")};
+pdTabsEl.addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;pdTab=b.dataset.tab;pdArm=null;pdRender()});
 pdListEl.addEventListener("click",e=>{
  const r=e.target.closest("[data-r]");
  if(r){const id=r.dataset.r;
@@ -835,31 +850,47 @@ pdListEl.addEventListener("click",e=>{
 });
 document.getElementById("pdAdd").onclick=()=>pdOpenForm(null);
 const pdModal=document.createElement("div");pdModal.className="modal";pdModal.id="pdModal";
-pdModal.innerHTML='<div class="sheet cdF"><h2 id="pdFTitle">Nuevo pedido</h2><label class="cdLbl">Pedido</label><input id="pdName" type="text" placeholder="¿Qué has pedido?" maxlength="80" autocomplete="off"><label class="cdLbl">Tienda</label><input id="pdStore" type="text" placeholder="Tienda" maxlength="60" autocomplete="off"><label class="cdLbl">Fecha prevista de llegada</label><input id="pdDate" type="date"><div class="cdErr" id="pdErr"></div><div class="actions"><button id="pdSave" type="button">Guardar</button><button id="pdDel" class="danger" type="button">Eliminar</button><button id="pdClose" type="button">Cerrar</button></div></div>';
+pdModal.innerHTML='<div class="sheet cdF"><h2 id="pdFTitle">Nuevo</h2><div class="cdSeg" id="pdTipoSel"><button type="button" data-k="pedido">Pedido</button><button type="button" data-k="devolucion">Devolución</button><button type="button" data-k="reembolso">Reembolso</button></div><label class="cdLbl">Descripción</label><input id="pdName" type="text" placeholder="¿Qué es?" maxlength="80" autocomplete="off"><label class="cdLbl">Tienda</label><input id="pdStore" type="text" placeholder="Tienda" maxlength="60" autocomplete="off"><div id="pdImpRow" style="display:none"><label class="cdLbl">Importe (€)</label><input id="pdImp" type="text" inputmode="decimal" placeholder="0,00" maxlength="12" autocomplete="off"></div><div id="pdSinRow" class="cdChk" style="display:none"><span>Sin fecha prevista <small>(cuenta días en positivo)</small></span><input id="pdSin" type="checkbox"></div><label class="cdLbl" id="pdDateLbl">Fecha prevista</label><input id="pdDate" type="date"><div class="cdErr" id="pdErr"></div><div class="actions"><button id="pdSave" type="button">Guardar</button><button id="pdDel" class="danger" type="button">Eliminar</button><button id="pdClose" type="button">Cerrar</button></div></div>';
 document.body.appendChild(pdModal);
-let pdEd={id:null,delArm:false};
-function pdOpenForm(p){
- pdEd={id:p?p.id:null,delArm:false};
- document.getElementById("pdFTitle").textContent=p?"Editar pedido":"Nuevo pedido";
- document.getElementById("pdName").value=p?p.title:"";document.getElementById("pdName").style.borderColor="";
- document.getElementById("pdStore").value=p?(p.store||""):"";
- document.getElementById("pdDate").value=p?p.date:isoDate(new Date());
- document.getElementById("pdErr").textContent="";
- document.getElementById("pdDel").style.display=p?"":"none";document.getElementById("pdDel").textContent="Eliminar";
- pdModal.classList.add("show");
+let pdEd={id:null,tipo:"pedido",delArm:false};
+const $pd=id=>document.getElementById(id);
+function pdDrawForm(){
+ [...$pd("pdTipoSel").children].forEach(b=>b.classList.toggle("on",b.dataset.k===pdEd.tipo));
+ const re=pdEd.tipo==="reembolso";
+ $pd("pdImpRow").style.display=re?"block":"none";$pd("pdSinRow").style.display=re?"flex":"none";
+ $pd("pdDateLbl").textContent=(re&&$pd("pdSin").checked)?"Contar desde":"Fecha prevista";
 }
+function pdOpenForm(p){
+ pdEd={id:p?p.id:null,tipo:p?pdTipo(p):pdTab,delArm:false};
+ $pd("pdFTitle").textContent=p?"Editar":"Nuevo";
+ $pd("pdName").value=p?p.title:"";$pd("pdName").style.borderColor="";
+ $pd("pdStore").value=p?(p.store||""):"";
+ $pd("pdImp").value=p&&typeof p.importe==="number"?String(p.importe).replace(".",","):"";
+ $pd("pdSin").checked=!!(p&&p.sinFecha);
+ $pd("pdDate").value=p?p.date:isoDate(new Date());
+ $pd("pdErr").textContent="";
+ $pd("pdDel").style.display=p?"":"none";$pd("pdDel").textContent="Eliminar";
+ pdDrawForm();pdModal.classList.add("show");
+}
+$pd("pdTipoSel").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;pdEd.tipo=b.dataset.k;pdDrawForm()});
+$pd("pdSin").onchange=pdDrawForm;
 pdModal.addEventListener("click",e=>{if(e.target===pdModal)pdModal.classList.remove("show")});
-document.getElementById("pdClose").onclick=()=>pdModal.classList.remove("show");
-document.getElementById("pdSave").onclick=()=>{
- const title=document.getElementById("pdName").value.trim(),store=document.getElementById("pdStore").value.trim(),date=document.getElementById("pdDate").value;
- if(!title){document.getElementById("pdErr").textContent="Escribe qué has pedido.";document.getElementById("pdName").style.borderColor="#b80016";document.getElementById("pdName").focus();return}
- if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){document.getElementById("pdErr").textContent="Elige una fecha.";return}
- const o={id:pdEd.id||uid(),title,store,date},L=pdList(),k=L.findIndex(x=>x.id===o.id);
+$pd("pdClose").onclick=()=>pdModal.classList.remove("show");
+$pd("pdSave").onclick=()=>{
+ const title=$pd("pdName").value.trim(),store=$pd("pdStore").value.trim(),date=$pd("pdDate").value;
+ if(!title){$pd("pdErr").textContent="Escribe qué es.";$pd("pdName").style.borderColor="#b80016";$pd("pdName").focus();return}
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){$pd("pdErr").textContent="Elige una fecha.";return}
+ const re=pdEd.tipo==="reembolso";
+ let importe=null;
+ if(re&&$pd("pdImp").value.trim()){const v=parseFloat($pd("pdImp").value.replace(/\s/g,"").replace(",","."));if(!isFinite(v)||v<0){$pd("pdErr").textContent="Importe no válido.";return}importe=Math.round(v*100)/100}
+ const o={id:pdEd.id||uid(),tipo:pdEd.tipo,title,store,date};
+ if(re){o.sinFecha=$pd("pdSin").checked;if(importe!==null)o.importe=importe}
+ const L=pdList(),k=L.findIndex(x=>x.id===o.id);
  if(k>=0)L[k]=o;else L.push(o);
- saveState();pdModal.classList.remove("show");pdRender();
+ pdTab=o.tipo;saveState();pdModal.classList.remove("show");pdRender();
 };
-document.getElementById("pdDel").onclick=()=>{
- const b=document.getElementById("pdDel");
+$pd("pdDel").onclick=()=>{
+ const b=$pd("pdDel");
  if(!pdEd.delArm){pdEd.delArm=true;b.textContent="¿Seguro?";setTimeout(()=>{if(pdEd.delArm){pdEd.delArm=false;b.textContent="Eliminar"}},3000);return}
  state.pedidos=pdList().filter(x=>x.id!==pdEd.id);saveState();pdModal.classList.remove("show");pdRender();
 };
