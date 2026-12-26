@@ -133,6 +133,9 @@ input[type=color]{width:54px;height:38px;border:1px solid var(--ui-border);borde
 .pdRow{display:flex;align-items:stretch;min-height:68px;cursor:pointer}
 .pdWrap .cdNum{width:92px;background:var(--c);color:#fff}
 .pdWrap.late .cdNum{background:#d4001a;color:#fff}
+.pdTotal{flex:none;margin:0 12px calc(env(safe-area-inset-bottom,0px) + 10px);background:#1b8a3a;color:#fff;border-radius:16px;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pdTotal b{font-size:22px;font-weight:800}
+.pdTotal small{font-size:13px;opacity:.92;text-align:right}
 .pdTag{align-self:flex-start;margin-top:4px;background:#d4001a;color:#fff;font-size:11px;font-weight:800;letter-spacing:.5px;padding:2px 9px;border-radius:10px}
 .pdRec{display:block;width:100%;border:0;border-top:1px solid #e6e6ea;background:#f7f8fa;font:inherit;font-size:14px;font-weight:600;color:#666;padding:8px}
 .pdRec.arm{background:var(--c);color:#fff}
@@ -825,13 +828,22 @@ function pdInfo(p,now){
  return{n,late:false,dl,big:String(n),unit:n===1?"día":"días"};
 }
 const pdScr=document.createElement("div");pdScr.className="cdScreen";pdScr.id="pdScreen";
-pdScr.innerHTML='<div class="cdTop"><button id="pdBack" class="cdBack" type="button">‹ Volver</button></div><h1 class="cdH1">Pedidos</h1><div class="cdBar"><div class="cdChips" id="pdTabs"></div><button id="pdAdd" class="cdAdd" type="button">＋ Nuevo</button></div><div class="cdList" id="pdListEl"></div>';
+pdScr.innerHTML='<div class="cdTop"><button id="pdBack" class="cdBack" type="button">‹ Volver</button></div><h1 class="cdH1">Pedidos</h1><div class="cdBar"><div class="cdChips" id="pdTabs"></div><button id="pdAdd" class="cdAdd" type="button">＋ Nuevo</button></div><div class="cdList" id="pdListEl"></div><div class="pdTotal" id="pdTotal" style="display:none"></div>';
 document.body.appendChild(pdScr);
 const pdListEl=document.getElementById("pdListEl"),pdTabsEl=document.getElementById("pdTabs");
 let pdArm=null;
+function $pdT(){
+ const el=document.getElementById("pdTotal");
+ if(pdTab!=="reembolso"){el.style.display="none";return}
+ const L=pdList().filter(p=>p&&p.date&&pdTipo(p)==="reembolso");
+ const sum=L.reduce((a,p)=>a+(typeof p.importe==="number"?p.importe:0),0),sin=L.filter(p=>typeof p.importe!=="number").length;
+ el.innerHTML='<div><small>Pendiente de reembolso</small><br><b>'+esc(pdEur(Math.round(sum*100)/100)||"0,00 €")+'</b></div><small>'+L.length+(L.length===1?" reembolso":" reembolsos")+(sin?"<br>"+sin+" sin importe":"")+'</small>';
+ el.style.display="flex";
+}
 function pdRender(){
  if(!pdScr.classList.contains("show"))return;
  pdTabsEl.innerHTML=Object.keys(PD_T).map(k=>'<button class="cdChip t-'+k+(pdTab===k?" on":"")+'" data-tab="'+k+'" type="button">'+PD_T[k].n+'</button>').join("");
+ const tot=$pdT();
  const now=new Date();
  const g=i=>i.late?0:i.up?2:1;
  const rows=pdList().filter(p=>p&&p.date&&pdTipo(p)===pdTab).map(p=>({p,i:pdInfo(p,now)})).sort((a,b)=>(g(a.i)-g(b.i))||(a.i.up?a.i.n-b.i.n:a.i.n-b.i.n));
